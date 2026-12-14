@@ -186,7 +186,7 @@ void checkIn(void)
 // Customer check-out
 void checkOut(void)
 {
-    int rate,netamount,
+    int rate, totalAmount, discount, netAmount;
     int roomNumber, i, found = 0;
 
     printf("\nEnter Room Number: ");
@@ -200,13 +200,40 @@ void checkOut(void)
 
             if(rooms[i].status == 1)
             {
+                switch(rooms[i].category)
+                {
+                    case 1:
+                        rate = 1000;
+                        break;
+                    case 2:
+                        rate = 1500;
+                        break;
+                    case 3:
+                        rate = 2000;
+                        break;
+                    default:
+                        printf("\nInvalid room category!\n");
+                        return;
+                }
+
+                totalAmount = rate * rooms[i].stayDays;
+                discount = rooms[i].stayDays > 5
+                               ? totalAmount / 10
+                               : 0;
+                netAmount = totalAmount - discount;
+
                 printf("\nRoom Number: %d",
                        rooms[i].roomNumber);
 
                 printf("\nCustomer ID: %d",
                        rooms[i].customerID);
-                
-                printf("\nCheckout Successful!");      
+
+                printf("\nStay Days: %d", rooms[i].stayDays);
+                printf("\nRoom Rate per Night: %d/-", rate);
+                printf("\nTotal Bill: %d/-", totalAmount);
+                printf("\nDiscount: %d/-", discount);
+                printf("\nNet Bill: %d/-", netAmount);
+                printf("\nCheckout Successful!");
 
                 // Make room available
                 rooms[i].status = 0;
