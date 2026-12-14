@@ -228,7 +228,8 @@ void checkOut(void)
                 printf("\nCustomer ID: %d",
                        rooms[i].customerID);
 
-                printf("\nStay Days: %d", rooms[i].stayDays                      "\nRoom Rate per Night: %d/-", rate);
+                printf("\nStay Days: %d", rooms[i].stayDays);
+                printf("\nRoom Rate per Night: %d/-", rate);
                 printf("\nTotal Bill: %d/-", totalAmount);
                 printf("\nDiscount: %d/-", discount);
                 printf("\nNet Bill: %d/-", netAmount);
