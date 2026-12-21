@@ -1,9 +1,16 @@
 const categoryNames = ["", "Standard", "Deluxe", "Premium"];
 const categoryRates = [0, 1000, 1500, 2000];
 const menu = [
-  ["Veg Burger", 120], ["Cheese Pizza", 250], ["Pasta", 180],
-  ["Paneer Tikka", 220], ["Veg Biryani", 200], ["Masala Dosa", 100],
-  ["French Fries", 90], ["Veg Sandwich", 110], ["Coffee", 60], ["Ice Cream", 80]
+  ["Veg Burger", 120, "photo-1568901346375-23c9450c58cd"],
+  ["Cheese Pizza", 250, "photo-1513104890138-7c749659a591"],
+  ["Pasta", 180, "photo-1473093295043-cdd812d0e601"],
+  ["Paneer Tikka", 220, "photo-1567188040759-fb8a883dc6d8"],
+  ["Veg Biryani", 200, "photo-1589302168068-964664d93dc0"],
+  ["Masala Dosa", 100, "photo-1589301760014-d929f3979dbc"],
+  ["French Fries", 90, "photo-1573080496219-bb080dd4f877"],
+  ["Veg Sandwich", 110, "photo-1528735602780-2552fd46c7af"],
+  ["Coffee", 60, "photo-1509042239860-f550ce710b93"],
+  ["Ice Cream", 80, "photo-1560008581-09826d1de69e"]
 ];
 const heroSlides = [
   {
@@ -201,9 +208,13 @@ function updateCheckoutPreview() {
 }
 
 function renderMenu() {
-  const menuCards = menu.map(([name, price]) => `
+  const menuCards = menu.map(([name, price, image]) => `
     <article class="menu-card">
-      <strong>${name}</strong><small>${formatRupees(price)}</small>
+      <div class="menu-item-heading">
+        <img src="https://images.unsplash.com/${image}?auto=format&fit=crop&w=240&h=240&q=80" alt="" loading="lazy">
+        <strong>${name}</strong>
+      </div>
+      <small>${formatRupees(price)}</small>
       <button type="button" data-item="${name}" data-price="${price}">+ Add item</button>
     </article>
   `).join("");
