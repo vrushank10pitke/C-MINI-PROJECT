@@ -5,6 +5,26 @@ const menu = [
   ["Paneer Tikka", 220], ["Veg Biryani", 200], ["Masala Dosa", 100],
   ["French Fries", 90], ["Veg Sandwich", 110], ["Coffee", 60], ["Ice Cream", 80]
 ];
+const heroSlides = [
+  {
+    image: "https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=1400&q=85",
+    alt: "A warmly lit, cozy hotel room",
+    category: "THE ART OF UNWINDING",
+    title: "Your own cozy corner"
+  },
+  {
+    image: "https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=1400&q=85",
+    alt: "A colorful, freshly prepared meal",
+    category: "FRESH FROM OUR KITCHEN",
+    title: "A little something delicious"
+  },
+  {
+    image: "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1400&q=85",
+    alt: "A calm and inviting hotel bedroom",
+    category: "MAKE YOURSELF AT HOME",
+    title: "Rest easy, wake happy"
+  }
+];
 
 const saved = JSON.parse(localStorage.getItem("stayoraState") || "null");
 let rooms = saved?.rooms || Array.from({ length: 30 }, (_, i) => ({
@@ -18,6 +38,10 @@ let cart = [];
 let restaurantOrders = saved?.restaurantOrders || 0;
 let revenue = saved?.revenue || 0;
 let currentFilter = "all";
+let activeHeroSlide = 0;
+let heroTimer;
+let heroTransitionTimer;
+let slideshowPaused = false;
 
 function save() {
   localStorage.setItem("stayoraState", JSON.stringify({ rooms, restaurantOrders, revenue }));
@@ -186,6 +210,68 @@ function renderCart() {
     `).join("");
   }
   document.getElementById("cartTotal").textContent = formatRupees(cart.reduce((sum, item) => sum + item.price * item.quantity, 0));
+}
+
+function startHeroAutoplay() {
+  clearInterval(heroTimer);
+  if (slideshowPaused || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  heroTimer = window.setInterval(() => setHeroSlide(activeHeroSlide + 1), 6000);
+}
+
+function setHeroSlide(index) {
+  activeHeroSlide = (index + heroSlides.length) % heroSlides.length;
+  const slide = heroSlides[activeHeroSlide];
+  const image = document.getElementById("heroImage");
+  image.classList.add("is-changing");
+  clearTimeout(heroTransitionTimer);
+  heroTransitionTimer = window.setTimeout(() => {
+    image.src = slide.image;
+    image.alt = slide.alt;
+    document.getElementById("heroCategory").textContent = slide.category;
+    document.getElementById("heroTitle").textContent = slide.title;
+    image.classList.remove("is-changing");
+  }, 180);
+
+  document.querySelectorAll("#heroPagination button").forEach((button, buttonIndex) => {
+    const active = buttonIndex === activeHeroSlide;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-current", active ? "true" : "false");
+  });
+}
+
+function setupHeroSlideshow() {
+  const pagination = document.getElementById("heroPagination");
+  pagination.innerHTML = heroSlides.map((slide, index) => `
+    <button type="button" aria-label="Show highlight: ${slide.title}" aria-current="${index === 0 ? "true" : "false"}"
+      class="${index === 0 ? "active" : ""}" data-hero-slide="${index}"></button>
+  `).join("");
+  document.getElementById("heroPrevious").addEventListener("click", () => {
+    setHeroSlide(activeHeroSlide - 1);
+    startHeroAutoplay();
+  });
+  document.getElementById("heroNext").addEventListener("click", () => {
+    setHeroSlide(activeHeroSlide + 1);
+    startHeroAutoplay();
+  });
+  pagination.addEventListener("click", event => {
+    const button = event.target.closest("[data-hero-slide]");
+    if (!button) return;
+    setHeroSlide(Number(button.dataset.heroSlide));
+    startHeroAutoplay();
+  });
+  document.getElementById("heroToggle").addEventListener("click", event => {
+    slideshowPaused = !slideshowPaused;
+    const button = event.currentTarget;
+    button.textContent = slideshowPaused ? "▶" : "Ⅱ";
+    button.setAttribute("aria-label", slideshowPaused ? "Play slideshow" : "Pause slideshow");
+    button.title = slideshowPaused ? "Play slideshow" : "Pause slideshow";
+    startHeroAutoplay();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) clearInterval(heroTimer);
+    else startHeroAutoplay();
+  });
+  startHeroAutoplay();
 }
 
 document.querySelectorAll(".nav-item").forEach(button => {
@@ -363,3 +449,4 @@ renderDashboard();
 renderRooms();
 renderAvailability();
 renderMenu();
+setupHeroSlideshow();

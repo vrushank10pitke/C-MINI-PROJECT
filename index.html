@@ -67,6 +67,36 @@
     </header>
 
     <section class="view active" id="dashboardView">
+      <section class="welcome-hero" aria-label="Stayora highlights">
+        <div class="hero-copy">
+          <span class="hero-kicker"><span></span> A LITTLE MORE COMFORT</span>
+          <h2>Feel at home.<br><em>Stay a little longer.</em></h2>
+          <p>Cozy rooms, thoughtful details, and something delicious around every corner.</p>
+          <button class="hero-button" data-view-target="restaurant" type="button">Explore dining <span>↗</span></button>
+        </div>
+        <div class="hero-visual">
+          <img
+            class="hero-photo"
+            id="heroImage"
+            src="https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&amp;fit=crop&amp;w=1400&amp;q=85"
+            alt="A warmly lit, cozy hotel room"
+          >
+          <div class="hero-photo-shade"></div>
+          <div class="hero-caption">
+            <span id="heroCategory">THE ART OF UNWINDING</span>
+            <strong id="heroTitle">Your own cozy corner</strong>
+          </div>
+          <div class="hero-controls">
+            <div class="hero-pagination" id="heroPagination" aria-label="Choose a highlight"></div>
+            <div class="hero-arrows">
+              <button type="button" id="heroToggle" aria-label="Pause slideshow" title="Pause slideshow">Ⅱ</button>
+              <button type="button" id="heroPrevious" aria-label="Previous highlight">←</button>
+              <button type="button" id="heroNext" aria-label="Next highlight">→</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <div class="stats-grid">
         <article class="stat-card">
           <div class="stat-icon sage"><svg viewBox="0 0 24 24"><path d="M4 20V7m16 13V7M4 11h16M7 11V7h10v4"/></svg></div>
