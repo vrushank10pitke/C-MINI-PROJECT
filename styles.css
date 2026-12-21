@@ -12,6 +12,7 @@
   --coral: #f3ded5;
   --radius-card: 18px;
   --radius-control: 12px;
+  --shadow-block: 0 10px 24px rgba(28, 85, 84, .12), 0 2px 6px rgba(28, 85, 84, .06);
 }
 
 * { box-sizing: border-box; }
@@ -29,9 +30,9 @@ body::before {
   content: "";
   pointer-events: none;
   background:
-    linear-gradient(125deg, rgba(220, 242, 237, .77), rgba(239, 247, 246, .82)),
+    linear-gradient(125deg, rgba(220, 242, 237, .56), rgba(239, 247, 246, .62)),
     url("https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=2000&q=75") center / cover no-repeat;
-  filter: blur(8px) saturate(.72);
+  filter: blur(7px) saturate(.9);
 }
 button, input { font: inherit; }
 button { cursor: pointer; }
@@ -314,6 +315,11 @@ h1, h2, h3, .hero-caption strong {
 .bill-modal h3 { margin: 8px 0 20px; font-family: "Manrope", sans-serif; }
 .bill-row { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
 .bill-row.total { margin-top: 8px; border: 0; font-size: 17px; }
+
+.profile, .welcome-hero, .stat-card, .panel, .category-block, .room-card,
+.menu-card, .checkout-preview, .category-option span {
+  box-shadow: var(--shadow-block);
+}
 
 @media (max-width: 1100px) {
   .stats-grid { grid-template-columns: repeat(2, 1fr); }
