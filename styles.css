@@ -25,6 +25,21 @@ body {
 button, input { font: inherit; }
 button { cursor: pointer; }
 
+h1, h2, h3, .hero-caption strong {
+  text-shadow: 0 2px 6px rgba(18, 67, 69, .14);
+  transition: transform .18s ease, text-shadow .18s ease;
+}
+@media (hover: hover) {
+  h1:hover, h2:hover, h3:hover, .hero-caption strong:hover {
+    transform: translateY(-2px);
+    text-shadow: 0 5px 12px rgba(18, 67, 69, .22);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  h1, h2, h3, .hero-caption strong { transition: none; }
+  h1:hover, h2:hover, h3:hover, .hero-caption strong:hover { transform: none; }
+}
+
 .sidebar {
   position: fixed;
   inset: 0 auto 0 0;
