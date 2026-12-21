@@ -1,0 +1,365 @@
+const categoryNames = ["", "Standard", "Deluxe", "Premium"];
+const categoryRates = [0, 1000, 1500, 2000];
+const menu = [
+  ["Veg Burger", 120], ["Cheese Pizza", 250], ["Pasta", 180],
+  ["Paneer Tikka", 220], ["Veg Biryani", 200], ["Masala Dosa", 100],
+  ["French Fries", 90], ["Veg Sandwich", 110], ["Coffee", 60], ["Ice Cream", 80]
+];
+
+const saved = JSON.parse(localStorage.getItem("stayoraState") || "null");
+let rooms = saved?.rooms || Array.from({ length: 30 }, (_, i) => ({
+  roomNumber: 101 + i,
+  status: 0,
+  category: Math.floor(i / 10) + 1,
+  customerID: 0,
+  stayDays: 0
+}));
+let cart = [];
+let restaurantOrders = saved?.restaurantOrders || 0;
+let revenue = saved?.revenue || 0;
+let currentFilter = "all";
+
+function save() {
+  localStorage.setItem("stayoraState", JSON.stringify({ rooms, restaurantOrders, revenue }));
+}
+
+function formatRupees(value) {
+  return `₹${value.toLocaleString("en-IN")}`;
+}
+
+function showToast(message) {
+  const toast = document.getElementById("toast");
+  toast.textContent = message;
+  toast.classList.add("show");
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => toast.classList.remove("show"), 2600);
+}
+
+function openModal(html) {
+  document.getElementById("modalContent").innerHTML = html;
+  document.getElementById("modalBackdrop").classList.add("show");
+}
+
+function closeModal() {
+  document.getElementById("modalBackdrop").classList.remove("show");
+}
+
+function switchView(view) {
+  document.querySelectorAll(".view").forEach(el => el.classList.remove("active"));
+  document.querySelectorAll(".nav-item").forEach(el => el.classList.remove("active"));
+  document.getElementById(`${view}View`).classList.add("active");
+  document.querySelector(`.nav-item[data-view="${view}"]`)?.classList.add("active");
+  document.getElementById("sidebar")?.classList.remove("open");
+  document.querySelector(".sidebar").classList.remove("open");
+
+  const titles = {
+    dashboard: "Good morning",
+    rooms: "Room inventory",
+    checkin: "Check in a guest",
+    checkout: "Check out a guest",
+    restaurant: "Restaurant billing"
+  };
+  document.getElementById("pageTitle").textContent = titles[view];
+  if (view === "rooms") renderRooms();
+  if (view === "checkin") renderAvailability();
+  if (view === "checkout") updateCheckoutPreview();
+}
+
+function renderDashboard() {
+  const occupied = rooms.filter(room => room.status === 1).length;
+  document.getElementById("totalRooms").textContent = rooms.length;
+  document.getElementById("occupiedRooms").textContent = occupied;
+  document.getElementById("orderCount").textContent = restaurantOrders;
+  document.getElementById("todayRevenue").textContent = formatRupees(revenue);
+
+  const summary = document.getElementById("categorySummary");
+  summary.innerHTML = [1, 2, 3].map(category => {
+    const categoryRooms = rooms.filter(room => room.category === category);
+    const available = categoryRooms.filter(room => room.status === 0).length;
+    const occupiedCount = categoryRooms.length - available;
+    const dots = categoryRooms.map(room => {
+      const state = room.status ? "occupied" : "available";
+      return `<span class="capacity-dot ${state}" title="Room ${room.roomNumber}: ${state}" aria-label="Room ${room.roomNumber}: ${state}"></span>`;
+    }).join("");
+    return `<article class="category-block">
+      <div class="category-head"><strong>${categoryNames[category]}</strong><span>${formatRupees(categoryRates[category])}/night</span></div>
+      <div class="capacity"><div class="capacity-row">${dots}</div></div>
+      <div class="category-numbers"><span><strong>${available}</strong> available</span><span><strong>${occupiedCount}</strong> occupied</span></div>
+    </article>`;
+  }).join("");
+
+  const recent = rooms.filter(room => room.status === 1).slice(-4).reverse();
+  document.getElementById("recentStays").innerHTML = recent.length ? recent.map(room => `
+    <div class="recent-row">
+      <div class="recent-avatar">${room.customerID}</div>
+      <div class="recent-info"><strong>Guest #${room.customerID}</strong><small>Room ${room.roomNumber} · ${room.stayDays} nights</small></div>
+      <span class="status-pill occupied">In stay</span>
+    </div>`).join("") : `<div class="preview-empty">No active stays.</div>`;
+}
+
+function renderRooms() {
+  const grid = document.getElementById("roomGrid");
+  const filtered = rooms.filter(room =>
+    currentFilter === "all" ||
+    (currentFilter === "available" && room.status === 0) ||
+    (currentFilter === "occupied" && room.status === 1)
+  );
+  grid.innerHTML = filtered.map(room => `
+    <article class="room-card ${room.status ? "occupied" : "available"}">
+      <div class="room-number"><strong>${room.roomNumber}</strong><span class="room-status"></span></div>
+      <div class="room-category">${categoryNames[room.category]}</div>
+      <div class="room-detail">
+        ${room.status ? `<span>Guest <strong>#${room.customerID}</strong></span><b>${room.stayDays}d</b>` : `<span>Ready</span><b>Available</b>`}
+      </div>
+    </article>
+  `).join("");
+}
+
+function renderAvailability() {
+  const list = document.getElementById("availabilityList");
+  list.innerHTML = [1, 2, 3].map(category => {
+    const count = rooms.filter(room => room.category === category && room.status === 0).length;
+    return `<div class="availability-row"><div><strong>${categoryNames[category]}</strong><span>${formatRupees(categoryRates[category])} / night</span></div><b>${count}</b></div>`;
+  }).join("");
+}
+
+function updateCheckoutPreview() {
+  const number = Number(document.getElementById("checkoutRoom").value);
+  const room = rooms.find(item => item.roomNumber === number);
+  const preview = document.getElementById("checkoutPreview");
+  const guest = document.getElementById("checkoutGuest");
+  if (!room) {
+    preview.innerHTML = `<div class="preview-empty">Enter an occupied room number to preview the bill.</div>`;
+    guest.innerHTML = "";
+    return;
+  }
+  if (room.status === 0) {
+    preview.innerHTML = `<div class="preview-empty">Room ${number} is already available.</div>`;
+    guest.innerHTML = "";
+    return;
+  }
+  const rate = categoryRates[room.category];
+  const total = rate * room.stayDays;
+  const discount = room.stayDays > 5 ? total / 10 : 0;
+  const net = total - discount;
+  preview.innerHTML = `
+    <div class="preview-row"><span>Guest</span><strong>#${room.customerID}</strong></div>
+    <div class="preview-row"><span>Room</span><strong>${room.roomNumber} · ${categoryNames[room.category]}</strong></div>
+    <div class="preview-row"><span>Stay</span><strong>${room.stayDays} nights</strong></div>
+    <div class="preview-row"><span>Room bill</span><strong>${formatRupees(total)}</strong></div>
+    <div class="preview-row"><span>Discount</span><strong>−${formatRupees(discount)}</strong></div>
+    <div class="preview-row preview-total"><span>Net bill</span><strong>${formatRupees(net)}</strong></div>`;
+  guest.innerHTML = `<div class="availability-row"><div><strong>Customer #${room.customerID}</strong><span>${room.stayDays} nights in room ${room.roomNumber}</span></div><b>₹</b></div>`;
+}
+
+function renderMenu() {
+  const menuCards = menu.map(([name, price]) => `
+    <article class="menu-card">
+      <strong>${name}</strong><small>${formatRupees(price)}</small>
+      <button type="button" data-item="${name}" data-price="${price}">+ Add item</button>
+    </article>
+  `).join("");
+  document.getElementById("menuGrid").innerHTML = menuCards + `
+    <article class="menu-card">
+      <strong>Custom item</strong><small>Set your own name and price</small>
+      <button type="button" id="addCustomItem">+ Add custom</button>
+    </article>
+  `;
+  renderCart();
+}
+
+function renderCart() {
+  const container = document.getElementById("cartItems");
+  if (!cart.length) {
+    container.innerHTML = `<p class="cart-empty">No items added yet.</p>`;
+  } else {
+    container.innerHTML = cart.map((item, index) => `
+      <div class="cart-row">
+        <strong>${item.name}</strong>
+        <span>${formatRupees(item.price * item.quantity)}</span>
+        <div class="quantity-control">
+          <button type="button" data-cart-minus="${index}" aria-label="Decrease quantity">−</button>
+          <b>${item.quantity}</b>
+          <button type="button" data-cart-plus="${index}" aria-label="Increase quantity">+</button>
+        </div>
+      </div>
+    `).join("");
+  }
+  document.getElementById("cartTotal").textContent = formatRupees(cart.reduce((sum, item) => sum + item.price * item.quantity, 0));
+}
+
+document.querySelectorAll(".nav-item").forEach(button => {
+  button.addEventListener("click", () => switchView(button.dataset.view));
+});
+document.querySelectorAll("[data-view-target]").forEach(button => {
+  button.addEventListener("click", () => switchView(button.dataset.viewTarget));
+});
+document.getElementById("quickCheckIn").addEventListener("click", () => switchView("checkin"));
+document.getElementById("menuButton").addEventListener("click", () => document.querySelector(".sidebar").classList.toggle("open"));
+document.getElementById("modalClose").addEventListener("click", closeModal);
+document.getElementById("modalBackdrop").addEventListener("click", event => {
+  if (event.target === event.currentTarget) closeModal();
+});
+
+document.querySelectorAll(".filter").forEach(button => {
+  button.addEventListener("click", () => {
+    document.querySelectorAll(".filter").forEach(item => item.classList.remove("active"));
+    button.classList.add("active");
+    currentFilter = button.dataset.filter;
+    renderRooms();
+  });
+});
+
+document.getElementById("checkInForm").addEventListener("submit", event => {
+  event.preventDefault();
+  const customerID = Number(document.getElementById("customerId").value);
+  const category = Number(document.querySelector('input[name="category"]:checked').value);
+  const stayDays = Number(document.getElementById("stayDays").value);
+
+  if (!Number.isInteger(customerID) || customerID <= 0) {
+    showToast("Enter a valid customer ID.");
+    return;
+  }
+  if (!Number.isInteger(stayDays) || stayDays <= 0) {
+    showToast("Enter a valid stay duration.");
+    return;
+  }
+  if (rooms.some(room => room.status === 1 && room.customerID === customerID)) {
+    showToast("This customer already has an active room.");
+    return;
+  }
+  const room = rooms.find(item => item.category === category && item.status === 0);
+  if (!room) {
+    showToast(`No ${categoryNames[category].toLowerCase()} rooms available.`);
+    return;
+  }
+  room.status = 1;
+  room.customerID = customerID;
+  room.stayDays = stayDays;
+  save();
+  event.target.reset();
+  renderDashboard();
+  renderAvailability();
+  showToast(`Check-in successful — Room ${room.roomNumber}`);
+});
+
+document.getElementById("checkoutRoom").addEventListener("input", updateCheckoutPreview);
+document.getElementById("checkOutForm").addEventListener("submit", event => {
+  event.preventDefault();
+  const number = Number(document.getElementById("checkoutRoom").value);
+  const room = rooms.find(item => item.roomNumber === number);
+  if (!room) {
+    showToast("Invalid room number.");
+    return;
+  }
+  if (room.status === 0) {
+    showToast("This room is already available.");
+    return;
+  }
+  const rate = categoryRates[room.category];
+  const total = rate * room.stayDays;
+  const discount = room.stayDays > 5 ? total / 10 : 0;
+  const net = total - discount;
+  const customerID = room.customerID;
+
+  openModal(`
+    <div class="bill-modal">
+      <p class="panel-kicker">Check-out complete</p>
+      <h3 id="modalTitle">Stayora invoice</h3>
+      <div class="bill-row"><span>Guest</span><strong>#${customerID}</strong></div>
+      <div class="bill-row"><span>Room</span><strong>${room.roomNumber} · ${categoryNames[room.category]}</strong></div>
+      <div class="bill-row"><span>Stay</span><strong>${room.stayDays} nights</strong></div>
+      <div class="bill-row"><span>Room bill</span><strong>${formatRupees(total)}</strong></div>
+      <div class="bill-row"><span>Discount</span><strong>−${formatRupees(discount)}</strong></div>
+      <div class="bill-row total"><span>Net bill</span><strong>${formatRupees(net)}</strong></div>
+    </div>
+  `);
+
+  revenue += net;
+  room.status = 0;
+  room.customerID = 0;
+  room.stayDays = 0;
+  save();
+  event.target.reset();
+  updateCheckoutPreview();
+  renderDashboard();
+  renderAvailability();
+});
+
+document.getElementById("menuGrid").addEventListener("click", event => {
+  const button = event.target.closest("[data-item]");
+  if (button) {
+    const name = button.dataset.item;
+    const price = Number(button.dataset.price);
+    const existing = cart.find(item => item.name === name);
+    if (existing) existing.quantity += 1;
+    else cart.push({ name, price, quantity: 1 });
+    renderCart();
+  }
+  if (event.target.closest("#addCustomItem")) {
+    const name = window.prompt("Custom item name:");
+    if (!name?.trim()) return;
+    const price = Number(window.prompt("Custom item price:", "100"));
+    if (!Number.isFinite(price) || price <= 0) {
+      showToast("Enter a valid positive price.");
+      return;
+    }
+    cart.push({ name: name.trim(), price, quantity: 1 });
+    renderCart();
+  }
+});
+
+document.getElementById("cartItems").addEventListener("click", event => {
+  const plus = event.target.closest("[data-cart-plus]");
+  const minus = event.target.closest("[data-cart-minus]");
+  if (plus) cart[Number(plus.dataset.cartPlus)].quantity += 1;
+  if (minus) {
+    const index = Number(minus.dataset.cartMinus);
+    cart[index].quantity -= 1;
+    if (cart[index].quantity <= 0) cart.splice(index, 1);
+  }
+  if (plus || minus) renderCart();
+});
+
+document.getElementById("clearCart").addEventListener("click", () => {
+  cart = [];
+  renderCart();
+});
+
+document.getElementById("generateBill").addEventListener("click", () => {
+  if (!cart.length) {
+    showToast("Add at least one item to generate a bill.");
+    return;
+  }
+  const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const rows = cart.map(item =>
+    `<div class="bill-row"><span>${item.quantity} × ${item.name}</span><strong>${formatRupees(item.price * item.quantity)}</strong></div>`
+  ).join("");
+  openModal(`
+    <div class="bill-modal">
+      <p class="panel-kicker">Restaurant</p>
+      <h3 id="modalTitle">Itemized bill</h3>
+      ${rows}
+      <div class="bill-row total"><span>Total</span><strong>${formatRupees(total)}</strong></div>
+    </div>
+  `);
+  restaurantOrders += 1;
+  revenue += total;
+  cart = [];
+  save();
+  renderCart();
+  renderDashboard();
+  showToast("Restaurant bill generated.");
+});
+
+const now = new Date();
+document.getElementById("today").textContent = now.toLocaleDateString("en-IN", {
+  weekday: "long",
+  day: "numeric",
+  month: "long"
+});
+
+renderDashboard();
+renderRooms();
+renderAvailability();
+renderMenu();
