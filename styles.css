@@ -246,11 +246,11 @@ h1, h2, h3, .hero-caption strong {
 .room-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; padding: 10px 22px 22px; }
 .room-card { position: relative; min-height: 128px; padding: 15px; border: 1px solid var(--line); border-radius: 15px; }
 .room-card.available { background: #fbfdfb; }
-.room-card.occupied { background: #faf8f5; }
+.room-card.occupied { border-color: #a8d7d0; background: #d7efeb; }
 .room-number { display: flex; align-items: center; justify-content: space-between; }
 .room-number strong { font-family: "Manrope", sans-serif; font-size: 18px; }
 .room-status { width: 8px; height: 8px; border-radius: 50%; background: #79a889; }
-.room-card.occupied .room-status { background: #d0a272; }
+.room-card.occupied .room-status { background: var(--turquoise-dark); }
 .room-category { margin: 8px 0 18px; color: var(--muted); font-size: 12px; }
 .room-detail { display: flex; justify-content: space-between; color: var(--ink); font-size: 12px; }
 .room-detail span { color: var(--muted); }
