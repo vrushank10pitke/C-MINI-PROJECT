@@ -51,6 +51,12 @@ function formatRupees(value) {
   return `₹${value.toLocaleString("en-IN")}`;
 }
 
+function calculateRoomBill(category, stayDays) {
+  const total = categoryRates[category] * stayDays;
+  const discount = stayDays > 5 ? total / 10 : 0;
+  return { total, discount, net: total - discount };
+}
+
 function showToast(message) {
   const toast = document.getElementById("toast");
   toast.textContent = message;
@@ -91,10 +97,13 @@ function switchView(view) {
 
 function renderDashboard() {
   const occupied = rooms.filter(room => room.status === 1).length;
+  const expectedStayRevenue = rooms
+    .filter(room => room.status === 1)
+    .reduce((sum, room) => sum + calculateRoomBill(room.category, room.stayDays).net, 0);
   document.getElementById("totalRooms").textContent = rooms.length;
   document.getElementById("occupiedRooms").textContent = occupied;
   document.getElementById("orderCount").textContent = restaurantOrders;
-  document.getElementById("todayRevenue").textContent = formatRupees(revenue);
+  document.getElementById("todayRevenue").textContent = formatRupees(revenue + expectedStayRevenue);
 
   const summary = document.getElementById("categorySummary");
   summary.innerHTML = [1, 2, 3].map(category => {
@@ -162,10 +171,7 @@ function updateCheckoutPreview() {
     guest.innerHTML = "";
     return;
   }
-  const rate = categoryRates[room.category];
-  const total = rate * room.stayDays;
-  const discount = room.stayDays > 5 ? total / 10 : 0;
-  const net = total - discount;
+  const { total, discount, net } = calculateRoomBill(room.category, room.stayDays);
   preview.innerHTML = `
     <div class="preview-row"><span>Guest</span><strong>#${room.customerID}</strong></div>
     <div class="preview-row"><span>Room</span><strong>${room.roomNumber} · ${categoryNames[room.category]}</strong></div>
@@ -342,10 +348,7 @@ document.getElementById("checkOutForm").addEventListener("submit", event => {
     showToast("This room is already available.");
     return;
   }
-  const rate = categoryRates[room.category];
-  const total = rate * room.stayDays;
-  const discount = room.stayDays > 5 ? total / 10 : 0;
-  const net = total - discount;
+  const { total, discount, net } = calculateRoomBill(room.category, room.stayDays);
   const customerID = room.customerID;
 
   openModal(`
