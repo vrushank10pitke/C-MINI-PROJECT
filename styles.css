@@ -20,7 +20,18 @@ body {
   min-height: 100vh;
   font-family: "DM Sans", sans-serif;
   color: var(--ink);
-  background: var(--canvas);
+  background: #eaf3f1;
+}
+body::before {
+  position: fixed;
+  z-index: 0;
+  inset: -14px;
+  content: "";
+  pointer-events: none;
+  background:
+    linear-gradient(125deg, rgba(220, 242, 237, .77), rgba(239, 247, 246, .82)),
+    url("https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=2000&q=75") center / cover no-repeat;
+  filter: blur(8px) saturate(.72);
 }
 button, input { font: inherit; }
 button { cursor: pointer; }
@@ -127,7 +138,7 @@ h1, h2, h3, .hero-caption strong {
 .profile strong { font-size: 13px; }
 .profile small { margin-top: 2px; color: var(--muted); }
 
-.main { margin-left: 238px; min-height: 100vh; padding: 28px 38px 44px; }
+.main { position: relative; z-index: 1; margin-left: 238px; min-height: 100vh; padding: 28px 38px 44px; }
 .topbar { display: flex; align-items: center; min-height: 68px; margin-bottom: 24px; }
 .eyebrow { margin: 0 0 4px; color: var(--muted); font-size: 13px; }
 .topbar h1 { margin: 0; font-family: "Manrope", sans-serif; font-size: 28px; letter-spacing: -1px; }
@@ -186,7 +197,8 @@ h1, h2, h3, .hero-caption strong {
   padding: 20px;
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
-  background: var(--paper);
+  background: rgba(255, 255, 255, .9);
+  backdrop-filter: blur(8px);
 }
 .stat-icon { display: grid; flex: 0 0 48px; height: 48px; place-items: center; border-radius: 15px; color: var(--turquoise-dark); }
 .stat-icon.sage { background: var(--sage); }
@@ -196,7 +208,7 @@ h1, h2, h3, .hero-caption strong {
 .stat-card p { margin: 0 0 5px; color: var(--muted); font-size: 13px; }
 .stat-card h2 { margin: 0; font-family: "Manrope", sans-serif; font-size: 25px; }
 
-.panel { border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--paper); }
+.panel { border: 1px solid var(--line); border-radius: var(--radius-card); background: rgba(255, 255, 255, .9); backdrop-filter: blur(8px); }
 .room-overview, .recent-panel { min-height: 360px; padding: 22px; }
 .panel-header { display: flex; align-items: center; justify-content: space-between; }
 .panel-kicker { margin: 0 0 4px; color: #98a29e; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.1px; }

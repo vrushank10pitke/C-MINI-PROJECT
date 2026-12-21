@@ -23,6 +23,24 @@ const heroSlides = [
     alt: "A calm and inviting hotel bedroom",
     category: "MAKE YOURSELF AT HOME",
     title: "Rest easy, wake happy"
+  },
+  {
+    image: "https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=1400&q=85",
+    alt: "Turquoise ocean waves along a peaceful coastline",
+    category: "A MOMENT BY THE WATER",
+    title: "Breathe in the sea air"
+  },
+  {
+    image: "https://images.unsplash.com/photo-1498837167922-ddd27525d352?auto=format&fit=crop&w=1400&q=85",
+    alt: "A freshly prepared meal with colorful ingredients",
+    category: "MADE WITH CARE",
+    title: "Good food, good company"
+  },
+  {
+    image: "https://images.unsplash.com/photo-1510798831971-661eb04b3739?auto=format&fit=crop&w=1400&q=85",
+    alt: "A secluded wood cabin surrounded by trees",
+    category: "A RETREAT TO REMEMBER",
+    title: "Find your quiet place"
   }
 ];
 
