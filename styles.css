@@ -66,26 +66,18 @@ h1, h2, h3, .hero-caption strong {
 .brand {
   display: flex;
   align-items: center;
-  gap: 11px;
-  height: 42px;
-  margin: 0 12px 35px;
+  justify-content: center;
+  height: 92px;
+  margin: 0 8px 15px;
   color: var(--ink);
   text-decoration: none;
-  font-family: "Manrope", sans-serif;
-  font-size: 17px;
-  font-weight: 800;
-  letter-spacing: 2px;
 }
-.brand-mark {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  place-items: center;
-  border-radius: 14px;
-  color: #fff;
-  background: var(--turquoise);
-  font-size: 20px;
-  letter-spacing: 0;
+.brand img {
+  width: 196px;
+  max-width: 100%;
+  height: 92px;
+  object-fit: contain;
+  border-radius: 12px;
 }
 .nav { display: grid; gap: 6px; }
 .nav-item {
