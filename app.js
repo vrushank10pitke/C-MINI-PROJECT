@@ -63,6 +63,7 @@ let cart = [];
 let restaurantOrders = saved?.restaurantOrders || 0;
 let revenue = saved?.revenue || 0;
 let reservations = saved?.reservations || [];
+let restaurantHistory = Array.isArray(saved?.restaurantHistory) ? saved.restaurantHistory : [];
 let bookingHistory = Array.isArray(saved?.history)
   ? saved.history
   : rooms.filter(room => room.status === 1 && room.checkInDate && room.checkOutDate).map(room => ({
@@ -85,11 +86,21 @@ let slideshowPaused = false;
 let calendarMonths = {};
 
 function save() {
-  localStorage.setItem("stayoraState", JSON.stringify({ rooms, restaurantOrders, revenue, reservations, history: bookingHistory }));
+  localStorage.setItem("stayoraState", JSON.stringify({ rooms, restaurantOrders, revenue, reservations, restaurantHistory, history: bookingHistory }));
 }
 
 function formatRupees(value) {
   return `₹${value.toLocaleString("en-IN")}`;
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, character => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    "\"": "&quot;",
+    "'": "&#39;"
+  })[character]);
 }
 
 function dateInputValue(date = new Date()) {
@@ -320,6 +331,7 @@ function switchView(view) {
   if (view === "checkin") renderAvailability();
   if (view === "checkout") updateCheckoutPreview();
   if (view === "history") renderHistory();
+  if (view === "restaurant") renderRestaurantHistory();
 }
 
 function renderDashboard() {
@@ -461,6 +473,14 @@ function renderHistory() {
     (!dateFilter || record.eventDate === dateFilter) &&
     (!customerFilter || String(record.customerID) === customerFilter)
   );
+  const total = records.reduce((sum, record) => {
+    const cost = Number(record.cost);
+    return sum + (Number.isFinite(cost) ? cost : 0);
+  }, 0);
+  document.getElementById("historyTotal").textContent = formatRupees(total);
+  document.getElementById("historyTotalLabel").textContent = dateFilter
+    ? `Total shown for ${formatPickerDate(dateFilter)}${customerFilter ? ` · Customer #${customerFilter}` : ""}`
+    : "Total of shown history entries";
   list.innerHTML = records.length ? records.map(record => `
     <article class="history-row">
       <div class="history-date"><strong>${formatPickerDate(record.eventDate)}</strong><span>${record.eventType}</span></div>
@@ -469,6 +489,59 @@ function renderHistory() {
       <strong class="history-cost">${formatRupees(record.cost)}</strong>
     </article>
   `).join("") : `<div class="preview-empty">${dateFilter || customerFilter ? "No history matches these filters." : "No booking or stay history has been recorded yet."}</div>`;
+}
+
+function renderRestaurantHistory() {
+  const list = document.getElementById("restaurantHistoryList");
+  const dateFilter = document.getElementById("restaurantHistoryDate").value;
+  const orders = restaurantHistory
+    .filter(order => !dateFilter || order.eventDate === dateFilter)
+    .sort((first, second) =>
+      second.eventDate.localeCompare(first.eventDate) ||
+      (Date.parse(second.createdAt) || 0) - (Date.parse(first.createdAt) || 0)
+    );
+  const total = orders.reduce((sum, order) => {
+    const amount = Number(order.total);
+    return sum + (Number.isFinite(amount) ? amount : 0);
+  }, 0);
+  document.getElementById("restaurantHistoryTotal").textContent = formatRupees(total);
+  document.getElementById("restaurantHistoryTotalLabel").textContent = dateFilter
+    ? `Total for ${formatPickerDate(dateFilter)}`
+    : "Total across all listed orders";
+
+  const days = [];
+  orders.forEach(order => {
+    let day = days[days.length - 1];
+    if (!day || day.date !== order.eventDate) {
+      day = { date: order.eventDate, orders: [] };
+      days.push(day);
+    }
+    day.orders.push(order);
+  });
+
+  list.innerHTML = days.length ? days.map(day => {
+    const dailyTotal = day.orders.reduce((sum, order) => sum + (Number(order.total) || 0), 0);
+    const orderRows = day.orders.map(order => {
+      const time = order.createdAt
+        ? new Date(order.createdAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })
+        : "";
+      const items = Array.isArray(order.items) ? order.items : [];
+      const itemDetails = items.length
+        ? items.map(item => `${Number(item.quantity) || 0} × ${escapeHtml(item.name)} · ${formatRupees(Number(item.price) * Number(item.quantity))}`).join("<br>")
+        : "Item details unavailable";
+      const amount = Number(order.total);
+      return `
+        <article class="restaurant-order-row">
+          <div><strong>${time ? `Order · ${time}` : "Restaurant order"}</strong><span>${itemDetails}</span></div>
+          <strong>${formatRupees(Number.isFinite(amount) ? amount : 0)}</strong>
+        </article>`;
+    }).join("");
+    return `
+      <section class="restaurant-order-day">
+        <header><div><strong>${formatPickerDate(day.date)}</strong><span>${day.orders.length} order${day.orders.length === 1 ? "" : "s"}</span></div><strong>${formatRupees(dailyTotal)}</strong></header>
+        ${orderRows}
+      </section>`;
+  }).join("") : `<div class="preview-empty">${restaurantOrders ? "Earlier orders were saved only as aggregate totals. Orders generated from this update onward will appear here by date." : "No restaurant orders have been recorded yet."}</div>`;
 }
 
 function updateCheckinReservationNotice() {
@@ -1050,6 +1123,14 @@ document.getElementById("generateBill").addEventListener("click", () => {
       <div class="bill-row total"><span>Total</span><strong>${formatRupees(total)}</strong></div>
     </div>
   `);
+  const orderDate = dateInputValue();
+  restaurantHistory.unshift({
+    id: `order-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    eventDate: orderDate,
+    createdAt: new Date().toISOString(),
+    items: cart.map(item => ({ ...item })),
+    total
+  });
   restaurantOrders += 1;
   revenue += total;
   cart = [];
@@ -1138,11 +1219,33 @@ document.getElementById("clearHistoryFilters").addEventListener("click", () => {
   updateDatePickerDisplay("historyDate");
   renderHistory();
 });
+document.getElementById("restaurantHistoryDate").addEventListener("change", () => {
+  updateDatePickerDisplay("restaurantHistoryDate");
+  renderRestaurantHistory();
+});
+document.getElementById("clearRestaurantHistoryFilters").addEventListener("click", () => {
+  document.getElementById("restaurantHistoryDate").value = "";
+  updateDatePickerDisplay("restaurantHistoryDate");
+  renderRestaurantHistory();
+});
+document.querySelectorAll("[data-restaurant-tab]").forEach(button => {
+  button.addEventListener("click", () => {
+    document.querySelectorAll("[data-restaurant-tab]").forEach(tab => {
+      const active = tab === button;
+      tab.classList.toggle("active", active);
+      tab.setAttribute("aria-selected", String(active));
+    });
+    document.querySelectorAll(".restaurant-subview").forEach(subview => subview.classList.remove("active"));
+    document.getElementById(`${button.dataset.restaurantTab}RestaurantTab`).classList.add("active");
+    if (button.dataset.restaurantTab === "history") renderRestaurantHistory();
+  });
+});
 renderDashboard();
 renderRooms();
 renderAvailability();
 renderPrebookAvailability();
 renderUpcomingBookings();
 renderHistory();
+renderRestaurantHistory();
 renderMenu();
 setupHeroSlideshow();

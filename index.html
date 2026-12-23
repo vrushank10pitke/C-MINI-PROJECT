@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=prebook-status-1">
+  <link rel="stylesheet" href="styles.css?v=restaurant-history-1">
 </head>
 <body>
   <aside class="sidebar">
@@ -296,23 +296,64 @@
             <button class="text-button" id="clearHistoryFilters" type="button">Clear filters</button>
           </div>
         </div>
+        <div class="history-total-card">
+          <div>
+            <span id="historyTotalLabel">Total of shown history entries</span>
+            <strong id="historyTotal">₹0</strong>
+            <small>Totals add the cost of each displayed booking or stay event.</small>
+          </div>
+        </div>
         <div class="history-list" id="historyList" aria-live="polite"></div>
       </section>
     </section>
 
     <section class="view" id="restaurantView">
-      <div class="restaurant-layout">
-        <section class="panel menu-panel">
-          <div class="panel-header"><div><p class="panel-kicker">Dining</p><h3>Restaurant menu</h3></div></div>
-          <div class="menu-grid" id="menuGrid"></div>
-        </section>
-        <aside class="panel cart-panel">
-          <div class="panel-header"><div><p class="panel-kicker">Current order</p><h3>Your bill</h3></div><button class="text-button" id="clearCart">Clear</button></div>
-          <div class="cart-items" id="cartItems"><p class="cart-empty">No items added yet.</p></div>
-          <div class="cart-total"><span>Total</span><strong id="cartTotal">₹0</strong></div>
-          <button class="primary-button submit-button" id="generateBill" type="button">Generate bill</button>
-        </aside>
+      <div class="restaurant-tabs" role="tablist" aria-label="Restaurant sections">
+        <button class="restaurant-tab active" id="restaurantMenuTabButton" type="button" role="tab" aria-selected="true" aria-controls="menuRestaurantTab" data-restaurant-tab="menu">New order</button>
+        <button class="restaurant-tab" id="restaurantHistoryTabButton" type="button" role="tab" aria-selected="false" aria-controls="historyRestaurantTab" data-restaurant-tab="history">Order history</button>
       </div>
+      <section class="restaurant-subview active" id="menuRestaurantTab" role="tabpanel" aria-labelledby="restaurantMenuTabButton">
+        <div class="restaurant-layout">
+          <section class="panel menu-panel">
+            <div class="panel-header"><div><p class="panel-kicker">Dining</p><h3>Restaurant menu</h3></div></div>
+            <div class="menu-grid" id="menuGrid"></div>
+          </section>
+          <aside class="panel cart-panel">
+            <div class="panel-header"><div><p class="panel-kicker">Current order</p><h3>Your bill</h3></div><button class="text-button" id="clearCart">Clear</button></div>
+            <div class="cart-items" id="cartItems"><p class="cart-empty">No items added yet.</p></div>
+            <div class="cart-total"><span>Total</span><strong id="cartTotal">₹0</strong></div>
+            <button class="primary-button submit-button" id="generateBill" type="button">Generate bill</button>
+          </aside>
+        </div>
+      </section>
+      <section class="restaurant-subview" id="historyRestaurantTab" role="tabpanel" aria-labelledby="restaurantHistoryTabButton">
+        <section class="panel restaurant-history-panel">
+          <div class="panel-header history-header">
+            <div><p class="panel-kicker">Saved orders</p><h3>Restaurant order history</h3></div>
+            <div class="history-filters">
+              <label>Date
+                <div class="date-picker">
+                  <input id="restaurantHistoryDateDisplay" class="date-picker-display" type="text" placeholder="All dates" readonly>
+                  <input id="restaurantHistoryDate" type="hidden">
+                  <button class="date-picker-trigger" type="button" data-calendar-trigger="restaurantHistoryDate" aria-label="Filter restaurant orders by date" aria-controls="restaurantHistoryDateCalendar" aria-expanded="false">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="15" rx="2"></rect><path d="M8 3v6m8-6v6M4 10h16"></path></svg>
+                  </button>
+                  <div class="calendar-popover" id="restaurantHistoryDateCalendar" role="dialog" aria-label="Choose restaurant order date" hidden></div>
+                </div>
+              </label>
+              <button class="text-button" id="clearRestaurantHistoryFilters" type="button">Clear date</button>
+            </div>
+          </div>
+          <div class="history-total-card">
+            <div>
+              <span id="restaurantHistoryTotalLabel">Total across all listed orders</span>
+              <strong id="restaurantHistoryTotal">₹0</strong>
+              <small>Daily totals include every saved restaurant bill for that date.</small>
+            </div>
+          </div>
+          <div class="restaurant-history-list" id="restaurantHistoryList" aria-live="polite"></div>
+        </section>
+      </section>
     </section>
   </main>
 
@@ -324,6 +365,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=prebook-status-1"></script>
+  <script src="app.js?v=restaurant-history-1"></script>
 </body>
 </html>
