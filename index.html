@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=prebook-history-1">
+  <link rel="stylesheet" href="styles.css?v=prebook-checkin-1">
 </head>
 <body>
   <aside class="sidebar">
@@ -204,6 +204,17 @@
           <div class="panel-header"><div><p class="panel-kicker">Arrival</p><h3>Guest check-in</h3></div></div>
           <form id="checkInForm">
             <label>Customer ID<input id="customerId" type="number" min="1" placeholder="e.g. 1042" required></label>
+            <div class="reservation-checkin-notice" id="reservationCheckinNotice" role="status" aria-live="polite" hidden>
+              <div>
+                <strong id="reservationCheckinTitle"></strong>
+                <p id="reservationCheckinDetails"></p>
+              </div>
+              <div class="reservation-checkin-actions">
+                <button class="primary-button" id="confirmReservedCheckIn" type="button">Check in reserved room</button>
+                <button class="text-button" id="resolveReservationConflict" type="button" hidden></button>
+                <button class="text-button" id="dismissReservedCheckIn" type="button">Not now</button>
+              </div>
+            </div>
             <fieldset>
               <legend>Room category</legend>
               <div class="category-options">
@@ -312,6 +323,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=prebook-history-2"></script>
+  <script src="app.js?v=prebook-checkin-1"></script>
 </body>
 </html>

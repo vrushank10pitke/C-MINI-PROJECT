@@ -247,6 +247,16 @@ function roomAvailableForDates(room, arrival, departure, ignoredReservationId = 
   );
 }
 
+function findActiveRoomForCustomer(customerID) {
+  return rooms.find(room => room.status === 1 && room.customerID === customerID);
+}
+
+function findBookedReservationForCustomer(customerID) {
+  return reservations.find(reservation =>
+    reservation.status === "booked" && reservation.customerID === customerID
+  );
+}
+
 function addHistoryEntry(entry) {
   bookingHistory.unshift({
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -434,6 +444,139 @@ function renderHistory() {
   `).join("") : `<div class="preview-empty">${dateFilter || customerFilter ? "No history matches these filters." : "No booking or stay history has been recorded yet."}</div>`;
 }
 
+function updateCheckinReservationNotice() {
+  const notice = document.getElementById("reservationCheckinNotice");
+  const customerID = Number(document.getElementById("customerId").value);
+  const reservation = Number.isInteger(customerID) && customerID > 0
+    ? findBookedReservationForCustomer(customerID)
+    : null;
+
+  if (!reservation) {
+    notice.hidden = true;
+    notice.dataset.reservationId = "";
+    return;
+  }
+
+  const activeRoom = findActiveRoomForCustomer(customerID);
+  const otherBookings = reservations.filter(item =>
+    item.status === "booked" &&
+    item.customerID === customerID &&
+    item.id !== reservation.id
+  );
+  const reservationMatchesActiveStay = activeRoom &&
+    activeRoom.roomNumber === reservation.roomNumber &&
+    activeRoom.checkInDate === reservation.checkInDate &&
+    activeRoom.checkOutDate === reservation.checkOutDate;
+  document.getElementById("reservationCheckinTitle").textContent = activeRoom
+    ? reservationMatchesActiveStay
+      ? `Customer #${customerID} is already checked into pre-booked Room ${activeRoom.roomNumber}.`
+      : `Customer #${customerID} is already checked into Room ${activeRoom.roomNumber}.`
+    : `Room ${reservation.roomNumber} is pre-booked for Customer #${customerID}.`;
+  document.getElementById("reservationCheckinDetails").textContent = activeRoom
+    ? reservationMatchesActiveStay
+      ? "Link this booking to the existing stay to remove its duplicate reservation hold."
+      : `Room ${reservation.roomNumber} is still pre-booked for ${formatStayDate(reservation.checkInDate)} – ${formatStayDate(reservation.checkOutDate)}. Cancel this duplicate booking to release it.`
+    : `${categoryNames[reservation.category]} · ${formatStayDate(reservation.checkInDate)} – ${formatStayDate(reservation.checkOutDate)}.${otherBookings.length ? ` Confirming this will cancel ${otherBookings.length} duplicate pre-booking${otherBookings.length === 1 ? "" : "s"} for this customer.` : ""}`;
+  notice.dataset.reservationId = reservation.id;
+  notice.hidden = false;
+  document.getElementById("confirmReservedCheckIn").hidden = Boolean(activeRoom);
+  const resolveButton = document.getElementById("resolveReservationConflict");
+  resolveButton.hidden = !activeRoom;
+  resolveButton.textContent = reservationMatchesActiveStay
+    ? "Link to active stay"
+    : "Cancel duplicate pre-booking";
+
+  if (!activeRoom) {
+    document.getElementById("checkInDate").value = reservation.checkInDate;
+    document.getElementById("checkOutDate").value = reservation.checkOutDate;
+    document.querySelector(`input[name="category"][value="${reservation.category}"]`).checked = true;
+    updateDatePickerDisplay("checkInDate");
+    updateDatePickerDisplay("checkOutDate");
+    updateDateRangeDuration("checkInDate", "checkOutDate", "stayDuration");
+    renderAvailability();
+  }
+}
+
+function checkInReservedRoom(reservation) {
+  if (reservation.status !== "booked") {
+    showToast("This pre-booking is no longer available.");
+    return;
+  }
+
+  const activeRoom = findActiveRoomForCustomer(reservation.customerID);
+  if (activeRoom) {
+    showToast(`This customer is already checked into Room ${activeRoom.roomNumber}.`);
+    return;
+  }
+
+  const stayDays = nightsBetween(reservation.checkInDate, reservation.checkOutDate);
+  if (!Number.isInteger(stayDays) || stayDays <= 0 || reservation.checkInDate < dateInputValue()) {
+    showToast("This pre-booking has invalid or past stay dates and cannot be checked in.");
+    return;
+  }
+
+  const room = rooms.find(item => item.roomNumber === reservation.roomNumber);
+  if (!room || room.category !== reservation.category || room.status !== 0 ||
+      !roomAvailableForDates(room, reservation.checkInDate, reservation.checkOutDate, reservation.id)) {
+    showToast(`Room ${reservation.roomNumber} is no longer available for this pre-booking.`);
+    return;
+  }
+
+  room.status = 1;
+  room.customerID = reservation.customerID;
+  room.stayDays = stayDays;
+  room.checkInDate = reservation.checkInDate;
+  room.checkOutDate = reservation.checkOutDate;
+  reservation.status = "checked-in";
+
+  cancelOtherCustomerReservations(reservation.customerID, reservation.id);
+
+  addHistoryEntry({
+    eventType: "Checked in",
+    eventDate: dateInputValue(),
+    customerID: reservation.customerID,
+    roomNumber: room.roomNumber,
+    category: room.category,
+    checkInDate: reservation.checkInDate,
+    checkOutDate: reservation.checkOutDate,
+    stayDays,
+    cost: calculateRoomBill(room.category, stayDays).net
+  });
+  save();
+  document.getElementById("checkInForm").reset();
+  document.getElementById("reservationCheckinNotice").hidden = true;
+  resetStayDates();
+  renderDashboard();
+  renderAvailability();
+  renderPrebookAvailability();
+  renderUpcomingBookings();
+  renderHistory();
+  showToast(`Check-in successful — Room ${room.roomNumber}`);
+}
+
+function cancelReservation(reservation) {
+  reservation.status = "cancelled";
+  addHistoryEntry({
+    eventType: "Cancelled",
+    eventDate: dateInputValue(),
+    customerID: reservation.customerID,
+    roomNumber: reservation.roomNumber,
+    category: reservation.category,
+    checkInDate: reservation.checkInDate,
+    checkOutDate: reservation.checkOutDate,
+    stayDays: reservation.stayDays,
+    cost: reservation.cost
+  });
+}
+
+function cancelOtherCustomerReservations(customerID, keepReservationId = "") {
+  reservations.filter(item =>
+    item.status === "booked" &&
+    item.customerID === customerID &&
+    item.id !== keepReservationId
+  ).forEach(cancelReservation);
+}
+
 function updateCheckoutPreview() {
   const number = Number(document.getElementById("checkoutRoom").value);
   const room = rooms.find(item => item.roomNumber === number);
@@ -596,26 +739,23 @@ document.getElementById("checkInForm").addEventListener("submit", event => {
     showToast("Enter a valid customer ID.");
     return;
   }
+  if (findActiveRoomForCustomer(customerID)) {
+    showToast("This customer already has an active room.");
+    return;
+  }
+  const bookedReservation = findBookedReservationForCustomer(customerID);
+  if (bookedReservation) {
+    updateCheckinReservationNotice();
+    return;
+  }
   if (!arrival || !departure || arrival < dateInputValue() || !Number.isInteger(stayDays) || stayDays <= 0) {
     showToast("Choose valid arrival and departure dates.");
     return;
   }
-  if (rooms.some(room => room.status === 1 && room.customerID === customerID)) {
-    showToast("This customer already has an active room.");
-    return;
-  }
-  const matchingReservation = reservations.find(reservation =>
-    reservation.status === "booked" &&
-    reservation.customerID === customerID &&
-    reservation.category === category &&
-    reservation.checkInDate === arrival &&
-    reservation.checkOutDate === departure
-  );
   const room = rooms.find(item =>
     item.category === category &&
-    (!matchingReservation || item.roomNumber === matchingReservation.roomNumber) &&
     item.status === 0 &&
-    roomAvailableForDates(item, arrival, departure, matchingReservation?.id || "")
+    roomAvailableForDates(item, arrival, departure)
   );
   if (!room) {
     showToast(`No ${categoryNames[category].toLowerCase()} rooms available.`);
@@ -626,7 +766,6 @@ document.getElementById("checkInForm").addEventListener("submit", event => {
   room.stayDays = stayDays;
   room.checkInDate = arrival;
   room.checkOutDate = departure;
-  if (matchingReservation) matchingReservation.status = "checked-in";
   addHistoryEntry({
     eventType: "Checked in",
     eventDate: dateInputValue(),
@@ -658,6 +797,18 @@ document.getElementById("prebookRooms").addEventListener("click", event => {
   const stayDays = nightsBetween(arrival, departure);
   if (!Number.isInteger(customerID) || customerID <= 0) {
     showToast("Enter a valid customer ID before pre-booking.");
+    return;
+  }
+  if (findActiveRoomForCustomer(customerID)) {
+    showToast("This customer already has an active room.");
+    return;
+  }
+  const existingReservation = reservations.find(reservation =>
+    ["booked", "checked-in"].includes(reservation.status) &&
+    reservation.customerID === customerID
+  );
+  if (existingReservation) {
+    showToast(`Customer already has a reservation for Room ${existingReservation.roomNumber}.`);
     return;
   }
   if (!arrival || !departure || arrival < dateInputValue() || !Number.isInteger(stayDays) || stayDays <= 0) {
@@ -702,6 +853,53 @@ document.getElementById("prebookRooms").addEventListener("click", event => {
   renderAvailability();
   renderHistory();
   showToast(`Room ${roomNumber} pre-booked.`);
+});
+
+document.getElementById("customerId").addEventListener("input", updateCheckinReservationNotice);
+document.getElementById("confirmReservedCheckIn").addEventListener("click", () => {
+  const notice = document.getElementById("reservationCheckinNotice");
+  const reservation = reservations.find(item =>
+    item.id === notice.dataset.reservationId && item.status === "booked"
+  );
+  if (reservation) checkInReservedRoom(reservation);
+});
+document.getElementById("dismissReservedCheckIn").addEventListener("click", () => {
+  document.getElementById("reservationCheckinNotice").hidden = true;
+});
+document.getElementById("resolveReservationConflict").addEventListener("click", () => {
+  const notice = document.getElementById("reservationCheckinNotice");
+  const reservation = reservations.find(item =>
+    item.id === notice.dataset.reservationId && item.status === "booked"
+  );
+  if (!reservation) return;
+
+  const activeRoom = findActiveRoomForCustomer(reservation.customerID);
+  if (!activeRoom) {
+    updateCheckinReservationNotice();
+    return;
+  }
+
+  const matchesActiveStay = activeRoom.roomNumber === reservation.roomNumber &&
+    activeRoom.checkInDate === reservation.checkInDate &&
+    activeRoom.checkOutDate === reservation.checkOutDate;
+  if (matchesActiveStay) {
+    reservation.status = "checked-in";
+    cancelOtherCustomerReservations(reservation.customerID, reservation.id);
+  } else {
+    cancelReservation(reservation);
+    cancelOtherCustomerReservations(reservation.customerID);
+  }
+
+  save();
+  notice.hidden = true;
+  renderDashboard();
+  renderAvailability();
+  renderPrebookAvailability();
+  renderUpcomingBookings();
+  renderHistory();
+  showToast(matchesActiveStay
+    ? `Room ${activeRoom.roomNumber} is linked to the existing pre-booking.`
+    : "Duplicate pre-booking cancelled.");
 });
 
 document.getElementById("checkoutRoom").addEventListener("input", updateCheckoutPreview);
