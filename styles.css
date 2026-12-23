@@ -221,6 +221,7 @@ h1, h2, h3, .hero-caption strong {
 .recent-list { display: grid; margin-top: 14px; }
 .recent-row { display: flex; align-items: center; gap: 11px; padding: 13px 0; border-bottom: 1px solid #edf0ed; }
 .recent-row:last-child { border-bottom: 0; }
+.recent-row.ending-soon { margin: 4px -10px; padding: 11px 10px; border: 1px solid #f1d8d5; border-radius: 12px; background: #fff6f5; }
 .recent-avatar { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 50%; background: #e5f3f0; color: var(--turquoise-dark); font-weight: 700; }
 .recent-info { min-width: 0; flex: 1; }
 .recent-info strong, .recent-info small { display: block; }
@@ -229,6 +230,7 @@ h1, h2, h3, .hero-caption strong {
 .status-pill { padding: 5px 8px; border-radius: 20px; font-size: 11px; font-weight: 700; }
 .status-pill.available { color: #317b71; background: #e6f4f0; }
 .status-pill.occupied { color: #98704d; background: #f7efe5; }
+.status-pill.ending-soon { color: #a4554d; background: #f9e3e0; }
 
 .room-toolbar { padding: 22px 22px 16px; }
 .filters { display: flex; gap: 6px; }
@@ -250,8 +252,9 @@ h1, h2, h3, .hero-caption strong {
 .form-panel { min-height: 520px; padding: 24px; }
 .form-panel form { display: grid; gap: 22px; max-width: 620px; margin-top: 28px; }
 .form-panel label, .form-panel legend { color: #59655f; font-size: 13px; font-weight: 700; }
-.form-panel input[type="number"] { width: 100%; height: 48px; margin-top: 8px; padding: 0 13px; border: 1px solid #dde3df; border-radius: var(--radius-control); outline: none; color: var(--ink); background: #fff; }
+.form-panel input[type="number"], .form-panel input[type="date"] { width: 100%; height: 48px; margin-top: 8px; padding: 0 13px; border: 1px solid #dde3df; border-radius: var(--radius-control); outline: none; color: var(--ink); background: #fff; }
 .form-panel input:focus { border-color: #67b9b1; box-shadow: 0 0 0 3px #e2f2ef; }
+.stay-duration { margin: -12px 0 0; color: var(--muted); font-size: 13px; }
 .form-panel fieldset { margin: 0; padding: 0; border: 0; }
 .category-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
 .category-option { position: relative; cursor: pointer; }

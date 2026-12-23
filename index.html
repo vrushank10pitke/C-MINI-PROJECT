@@ -163,7 +163,9 @@
                 <label class="category-option"><input type="radio" name="category" value="3"><span><strong>Premium</strong><small>₹2,000 / night</small></span></label>
               </div>
             </fieldset>
-            <label>Stay duration<div class="input-suffix"><input id="stayDays" type="number" min="1" placeholder="Number of nights" required><span>Nights</span></div></label>
+            <label>Arrival date<input id="checkInDate" type="date" required></label>
+            <label>Departure date<input id="checkOutDate" type="date" required></label>
+            <p class="stay-duration" id="stayDuration" aria-live="polite">1 night</p>
             <button class="primary-button submit-button" type="submit">Confirm check-in</button>
           </form>
         </section>

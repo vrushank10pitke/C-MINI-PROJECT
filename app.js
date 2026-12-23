@@ -76,6 +76,54 @@ function formatRupees(value) {
   return `₹${value.toLocaleString("en-IN")}`;
 }
 
+function dateInputValue(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function addDays(dateValue, days) {
+  const [year, month, day] = dateValue.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
+
+function nightsBetween(arrival, departure) {
+  const [arrivalYear, arrivalMonth, arrivalDay] = arrival.split("-").map(Number);
+  const [departureYear, departureMonth, departureDay] = departure.split("-").map(Number);
+  const arrivalTime = Date.UTC(arrivalYear, arrivalMonth - 1, arrivalDay);
+  const departureTime = Date.UTC(departureYear, departureMonth - 1, departureDay);
+  return (departureTime - arrivalTime) / 86400000;
+}
+
+function formatStayDate(dateValue) {
+  const [year, month, day] = dateValue.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short"
+  });
+}
+
+function resetStayDates() {
+  const arrival = document.getElementById("checkInDate");
+  const departure = document.getElementById("checkOutDate");
+  const today = dateInputValue();
+  arrival.min = today;
+  arrival.value = today;
+  departure.min = addDays(today, 1);
+  departure.value = departure.min;
+  document.getElementById("stayDuration").textContent = "1 night";
+}
+
+function updateStayDuration() {
+  const arrival = document.getElementById("checkInDate");
+  const departure = document.getElementById("checkOutDate");
+  const nights = nightsBetween(arrival.value, departure.value);
+  document.getElementById("stayDuration").textContent = Number.isInteger(nights) && nights > 0
+    ? `${nights} night${nights === 1 ? "" : "s"}`
+    : "Choose a departure after arrival.";
+}
+
 function calculateRoomBill(category, stayDays) {
   const total = categoryRates[category] * stayDays;
   const discount = stayDays > 5 ? total / 10 : 0;
@@ -147,12 +195,24 @@ function renderDashboard() {
   }).join("");
 
   const recent = rooms.filter(room => room.status === 1).slice(-4).reverse();
-  document.getElementById("recentStays").innerHTML = recent.length ? recent.map(room => `
-    <div class="recent-row">
+  document.getElementById("recentStays").innerHTML = recent.length ? recent.map(room => {
+    const daysUntilCheckout = room.checkOutDate
+      ? nightsBetween(dateInputValue(), room.checkOutDate)
+      : null;
+    const endingSoon = Number.isInteger(daysUntilCheckout) && daysUntilCheckout <= 1;
+    const checkoutInsight = endingSoon
+      ? daysUntilCheckout < 0 ? "Past checkout date" : daysUntilCheckout === 0 ? "Ends today" : "Ends tomorrow"
+      : "In stay";
+    const stayDates = room.checkOutDate
+      ? ` · Check-out ${formatStayDate(room.checkOutDate)}`
+      : "";
+    return `
+    <div class="recent-row ${endingSoon ? "ending-soon" : ""}">
       <div class="recent-avatar">${room.customerID}</div>
-      <div class="recent-info"><strong>Guest #${room.customerID}</strong><small>Room ${room.roomNumber} · ${room.stayDays} nights</small></div>
-      <span class="status-pill occupied">In stay</span>
-    </div>`).join("") : `<div class="preview-empty">No active stays.</div>`;
+      <div class="recent-info"><strong>Guest #${room.customerID}</strong><small>Room ${room.roomNumber} · ${room.stayDays} night${room.stayDays === 1 ? "" : "s"}${stayDates}</small></div>
+      <span class="status-pill ${endingSoon ? "ending-soon" : "occupied"}">${checkoutInsight}</span>
+    </div>`;
+  }).join("") : `<div class="preview-empty">No active stays.</div>`;
 }
 
 function renderRooms() {
@@ -335,14 +395,16 @@ document.getElementById("checkInForm").addEventListener("submit", event => {
   event.preventDefault();
   const customerID = Number(document.getElementById("customerId").value);
   const category = Number(document.querySelector('input[name="category"]:checked').value);
-  const stayDays = Number(document.getElementById("stayDays").value);
+  const arrival = document.getElementById("checkInDate").value;
+  const departure = document.getElementById("checkOutDate").value;
+  const stayDays = nightsBetween(arrival, departure);
 
   if (!Number.isInteger(customerID) || customerID <= 0) {
     showToast("Enter a valid customer ID.");
     return;
   }
-  if (!Number.isInteger(stayDays) || stayDays <= 0) {
-    showToast("Enter a valid stay duration.");
+  if (!arrival || !departure || arrival < dateInputValue() || !Number.isInteger(stayDays) || stayDays <= 0) {
+    showToast("Choose valid arrival and departure dates.");
     return;
   }
   if (rooms.some(room => room.status === 1 && room.customerID === customerID)) {
@@ -357,8 +419,11 @@ document.getElementById("checkInForm").addEventListener("submit", event => {
   room.status = 1;
   room.customerID = customerID;
   room.stayDays = stayDays;
+  room.checkInDate = arrival;
+  room.checkOutDate = departure;
   save();
   event.target.reset();
+  resetStayDates();
   renderDashboard();
   renderAvailability();
   showToast(`Check-in successful — Room ${room.roomNumber}`);
@@ -397,6 +462,8 @@ document.getElementById("checkOutForm").addEventListener("submit", event => {
   room.status = 0;
   room.customerID = 0;
   room.stayDays = 0;
+  room.checkInDate = "";
+  room.checkOutDate = "";
   save();
   event.target.reset();
   updateCheckoutPreview();
@@ -477,6 +544,20 @@ document.getElementById("today").textContent = now.toLocaleDateString("en-IN", {
   month: "long"
 });
 
+const arrivalDateInput = document.getElementById("checkInDate");
+const departureDateInput = document.getElementById("checkOutDate");
+arrivalDateInput.addEventListener("change", () => {
+  if (arrivalDateInput.value) {
+    const earliestDeparture = addDays(arrivalDateInput.value, 1);
+    departureDateInput.min = earliestDeparture;
+    if (!departureDateInput.value || departureDateInput.value < earliestDeparture) {
+      departureDateInput.value = earliestDeparture;
+    }
+  }
+  updateStayDuration();
+});
+departureDateInput.addEventListener("change", updateStayDuration);
+resetStayDates();
 renderDashboard();
 renderRooms();
 renderAvailability();
