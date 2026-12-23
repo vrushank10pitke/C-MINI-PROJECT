@@ -62,6 +62,8 @@ let rooms = saved?.rooms || Array.from({ length: 30 }, (_, i) => ({
 let cart = [];
 let restaurantOrders = saved?.restaurantOrders || 0;
 let revenue = saved?.revenue || 0;
+let reservations = saved?.reservations || [];
+let bookingHistory = saved?.history || [];
 let currentFilter = "all";
 let activeHeroSlide = 0;
 let heroTimer;
@@ -70,7 +72,7 @@ let slideshowPaused = false;
 let calendarMonths = {};
 
 function save() {
-  localStorage.setItem("stayoraState", JSON.stringify({ rooms, restaurantOrders, revenue }));
+  localStorage.setItem("stayoraState", JSON.stringify({ rooms, restaurantOrders, revenue, reservations, history: bookingHistory }));
 }
 
 function formatRupees(value) {
@@ -184,23 +186,27 @@ function openCalendar(inputId) {
 }
 
 function resetStayDates() {
-  const arrival = document.getElementById("checkInDate");
-  const departure = document.getElementById("checkOutDate");
+  resetDateRange("checkInDate", "checkOutDate", "stayDuration");
+}
+
+function resetDateRange(arrivalId, departureId, durationId) {
+  const arrival = document.getElementById(arrivalId);
+  const departure = document.getElementById(departureId);
   const today = dateInputValue();
   arrival.min = today;
   arrival.value = today;
   departure.min = addDays(today, 1);
   departure.value = departure.min;
-  updateDatePickerDisplay("checkInDate");
-  updateDatePickerDisplay("checkOutDate");
-  document.getElementById("stayDuration").textContent = "1 night";
+  updateDatePickerDisplay(arrivalId);
+  updateDatePickerDisplay(departureId);
+  document.getElementById(durationId).textContent = "1 night";
 }
 
-function updateStayDuration() {
-  const arrival = document.getElementById("checkInDate");
-  const departure = document.getElementById("checkOutDate");
+function updateDateRangeDuration(arrivalId, departureId, durationId) {
+  const arrival = document.getElementById(arrivalId);
+  const departure = document.getElementById(departureId);
   const nights = nightsBetween(arrival.value, departure.value);
-  document.getElementById("stayDuration").textContent = Number.isInteger(nights) && nights > 0
+  document.getElementById(durationId).textContent = Number.isInteger(nights) && nights > 0
     ? `${nights} night${nights === 1 ? "" : "s"}`
     : "Choose a departure after arrival.";
 }
@@ -209,6 +215,30 @@ function calculateRoomBill(category, stayDays) {
   const total = categoryRates[category] * stayDays;
   const discount = stayDays > 5 ? total / 10 : 0;
   return { total, discount, net: total - discount };
+}
+
+function dateRangesOverlap(firstArrival, firstDeparture, secondArrival, secondDeparture) {
+  return firstArrival < secondDeparture && secondArrival < firstDeparture;
+}
+
+function roomAvailableForDates(room, arrival, departure, ignoredReservationId = "") {
+  if (room.status === 1) {
+    if (!room.checkInDate || !room.checkOutDate) return false;
+    if (dateRangesOverlap(room.checkInDate, room.checkOutDate, arrival, departure)) return false;
+  }
+  return !reservations.some(reservation =>
+    reservation.status === "booked" &&
+    reservation.roomNumber === room.roomNumber &&
+    reservation.id !== ignoredReservationId &&
+    dateRangesOverlap(reservation.checkInDate, reservation.checkOutDate, arrival, departure)
+  );
+}
+
+function addHistoryEntry(entry) {
+  bookingHistory.unshift({
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    ...entry
+  });
 }
 
 function showToast(message) {
@@ -239,14 +269,21 @@ function switchView(view) {
   const titles = {
     dashboard: "Good morning",
     rooms: "Room inventory",
+    prebook: "Pre-book a room",
     checkin: "Check in a guest",
     checkout: "Check out a guest",
+    history: "Booking history",
     restaurant: "Restaurant billing"
   };
   document.getElementById("pageTitle").textContent = titles[view];
   if (view === "rooms") renderRooms();
+  if (view === "prebook") {
+    renderPrebookAvailability();
+    renderUpcomingBookings();
+  }
   if (view === "checkin") renderAvailability();
   if (view === "checkout") updateCheckoutPreview();
+  if (view === "history") renderHistory();
 }
 
 function renderDashboard() {
@@ -316,10 +353,72 @@ function renderRooms() {
 
 function renderAvailability() {
   const list = document.getElementById("availabilityList");
+  const arrival = document.getElementById("checkInDate").value;
+  const departure = document.getElementById("checkOutDate").value;
   list.innerHTML = [1, 2, 3].map(category => {
-    const count = rooms.filter(room => room.category === category && room.status === 0).length;
+    const count = rooms.filter(room =>
+      room.category === category &&
+      roomAvailableForDates(room, arrival, departure)
+    ).length;
     return `<div class="availability-row"><div><strong>${categoryNames[category]}</strong><span>${formatRupees(categoryRates[category])} / night</span></div><b>${count}</b></div>`;
   }).join("");
+}
+
+function renderPrebookAvailability() {
+  const list = document.getElementById("prebookRooms");
+  const arrival = document.getElementById("prebookCheckIn").value;
+  const departure = document.getElementById("prebookCheckOut").value;
+  const nights = nightsBetween(arrival, departure);
+  if (!arrival || !departure || !Number.isInteger(nights) || nights <= 0) {
+    list.innerHTML = `<div class="preview-empty">Choose valid arrival and departure dates.</div>`;
+    return;
+  }
+  const availableRooms = rooms.filter(room =>
+    roomAvailableForDates(room, arrival, departure)
+  );
+  list.innerHTML = availableRooms.length ? availableRooms.map(room => {
+    const bill = calculateRoomBill(room.category, nights);
+    return `
+      <article class="prebook-room-card">
+        <div class="prebook-room-heading"><strong>Room ${room.roomNumber}</strong><span>${categoryNames[room.category]}</span></div>
+        <p>${formatRupees(categoryRates[room.category])} / night · ${nights} night${nights === 1 ? "" : "s"}</p>
+        <div class="prebook-room-total"><span>Stay total</span><strong>${formatRupees(bill.net)}</strong></div>
+        ${bill.discount ? `<small>Includes ${formatRupees(bill.discount)} long-stay discount</small>` : ""}
+        <button class="primary-button" type="button" data-prebook-room="${room.roomNumber}">Pre-book room</button>
+      </article>`;
+  }).join("") : `<div class="preview-empty">No rooms are available for these dates.</div>`;
+}
+
+function renderUpcomingBookings() {
+  const list = document.getElementById("upcomingBookings");
+  const upcoming = reservations
+    .filter(reservation => reservation.status === "booked")
+    .sort((first, second) => first.checkInDate.localeCompare(second.checkInDate));
+  list.innerHTML = upcoming.length ? upcoming.map(reservation => `
+    <article class="booking-row">
+      <div class="booking-main"><strong>Room ${reservation.roomNumber} · ${categoryNames[reservation.category]}</strong><span>Customer #${reservation.customerID}</span></div>
+      <div class="booking-dates"><strong>${formatStayDate(reservation.checkInDate)} – ${formatStayDate(reservation.checkOutDate)}</strong><span>${reservation.stayDays} night${reservation.stayDays === 1 ? "" : "s"} · booked ${formatStayDate(reservation.bookedOn)}</span></div>
+      <strong class="booking-cost">${formatRupees(reservation.cost)}</strong>
+    </article>
+  `).join("") : `<div class="preview-empty">No pre-bookings saved yet.</div>`;
+}
+
+function renderHistory() {
+  const list = document.getElementById("historyList");
+  const dateFilter = document.getElementById("historyDate").value;
+  const customerFilter = document.getElementById("historyCustomerId").value.trim();
+  const records = bookingHistory.filter(record =>
+    (!dateFilter || record.eventDate === dateFilter) &&
+    (!customerFilter || String(record.customerID) === customerFilter)
+  );
+  list.innerHTML = records.length ? records.map(record => `
+    <article class="history-row">
+      <div class="history-date"><strong>${formatPickerDate(record.eventDate)}</strong><span>${record.eventType}</span></div>
+      <div class="history-customer"><strong>Customer #${record.customerID}</strong><span>Room ${record.roomNumber} · ${categoryNames[record.category]}</span></div>
+      <div class="history-stay"><strong>${formatStayDate(record.checkInDate)} – ${formatStayDate(record.checkOutDate)}</strong><span>${record.stayDays} night${record.stayDays === 1 ? "" : "s"}</span></div>
+      <strong class="history-cost">${formatRupees(record.cost)}</strong>
+    </article>
+  `).join("") : `<div class="preview-empty">${dateFilter || customerFilter ? "No history matches these filters." : "No booking or stay history has been recorded yet."}</div>`;
 }
 
 function updateCheckoutPreview() {
@@ -492,7 +591,19 @@ document.getElementById("checkInForm").addEventListener("submit", event => {
     showToast("This customer already has an active room.");
     return;
   }
-  const room = rooms.find(item => item.category === category && item.status === 0);
+  const matchingReservation = reservations.find(reservation =>
+    reservation.status === "booked" &&
+    reservation.customerID === customerID &&
+    reservation.category === category &&
+    reservation.checkInDate === arrival &&
+    reservation.checkOutDate === departure
+  );
+  const room = rooms.find(item =>
+    item.category === category &&
+    (!matchingReservation || item.roomNumber === matchingReservation.roomNumber) &&
+    item.status === 0 &&
+    roomAvailableForDates(item, arrival, departure, matchingReservation?.id || "")
+  );
   if (!room) {
     showToast(`No ${categoryNames[category].toLowerCase()} rooms available.`);
     return;
@@ -502,12 +613,82 @@ document.getElementById("checkInForm").addEventListener("submit", event => {
   room.stayDays = stayDays;
   room.checkInDate = arrival;
   room.checkOutDate = departure;
+  if (matchingReservation) matchingReservation.status = "checked-in";
+  addHistoryEntry({
+    eventType: "Checked in",
+    eventDate: dateInputValue(),
+    customerID,
+    roomNumber: room.roomNumber,
+    category,
+    checkInDate: arrival,
+    checkOutDate: departure,
+    stayDays,
+    cost: calculateRoomBill(category, stayDays).net
+  });
   save();
   event.target.reset();
   resetStayDates();
   renderDashboard();
   renderAvailability();
+  renderPrebookAvailability();
+  renderUpcomingBookings();
+  renderHistory();
   showToast(`Check-in successful — Room ${room.roomNumber}`);
+});
+
+document.getElementById("prebookRooms").addEventListener("click", event => {
+  const button = event.target.closest("[data-prebook-room]");
+  if (!button) return;
+  const customerID = Number(document.getElementById("prebookCustomerId").value);
+  const arrival = document.getElementById("prebookCheckIn").value;
+  const departure = document.getElementById("prebookCheckOut").value;
+  const stayDays = nightsBetween(arrival, departure);
+  if (!Number.isInteger(customerID) || customerID <= 0) {
+    showToast("Enter a valid customer ID before pre-booking.");
+    return;
+  }
+  if (!arrival || !departure || arrival < dateInputValue() || !Number.isInteger(stayDays) || stayDays <= 0) {
+    showToast("Choose valid arrival and departure dates.");
+    return;
+  }
+  const roomNumber = Number(button.dataset.prebookRoom);
+  const room = rooms.find(item => item.roomNumber === roomNumber);
+  if (!room || !roomAvailableForDates(room, arrival, departure)) {
+    showToast("That room is no longer available for these dates.");
+    renderPrebookAvailability();
+    return;
+  }
+  const cost = calculateRoomBill(room.category, stayDays).net;
+  const booking = {
+    id: `booking-${Date.now()}-${roomNumber}`,
+    status: "booked",
+    customerID,
+    roomNumber,
+    category: room.category,
+    checkInDate: arrival,
+    checkOutDate: departure,
+    stayDays,
+    bookedOn: dateInputValue(),
+    cost
+  };
+  reservations.push(booking);
+  addHistoryEntry({
+    eventType: "Pre-booked",
+    eventDate: booking.bookedOn,
+    customerID,
+    roomNumber,
+    category: room.category,
+    checkInDate: arrival,
+    checkOutDate: departure,
+    stayDays,
+    cost
+  });
+  save();
+  renderPrebookAvailability();
+  renderUpcomingBookings();
+  renderAvailability();
+  renderHistory();
+  showToast(`Room ${roomNumber} pre-booked.`);
 });
 
 document.getElementById("checkoutRoom").addEventListener("input", updateCheckoutPreview);
@@ -525,6 +706,8 @@ document.getElementById("checkOutForm").addEventListener("submit", event => {
   }
   const { total, discount, net } = calculateRoomBill(room.category, room.stayDays);
   const customerID = room.customerID;
+  const checkInDate = room.checkInDate || dateInputValue();
+  const checkOutDate = room.checkOutDate || dateInputValue();
 
   openModal(`
     <div class="bill-modal">
@@ -539,6 +722,23 @@ document.getElementById("checkOutForm").addEventListener("submit", event => {
     </div>
   `);
 
+  const reservation = reservations.find(item =>
+    item.status === "checked-in" &&
+    item.roomNumber === room.roomNumber &&
+    item.customerID === customerID
+  );
+  if (reservation) reservation.status = "completed";
+  addHistoryEntry({
+    eventType: "Checked out",
+    eventDate: dateInputValue(),
+    customerID,
+    roomNumber: room.roomNumber,
+    category: room.category,
+    checkInDate,
+    checkOutDate,
+    stayDays: room.stayDays,
+    cost: net
+  });
   revenue += net;
   room.status = 0;
   room.customerID = 0;
@@ -550,6 +750,9 @@ document.getElementById("checkOutForm").addEventListener("submit", event => {
   updateCheckoutPreview();
   renderDashboard();
   renderAvailability();
+  renderPrebookAvailability();
+  renderUpcomingBookings();
+  renderHistory();
 });
 
 document.getElementById("menuGrid").addEventListener("click", event => {
@@ -625,24 +828,27 @@ document.getElementById("today").textContent = now.toLocaleDateString("en-IN", {
   month: "long"
 });
 
-const arrivalDateInput = document.getElementById("checkInDate");
-const departureDateInput = document.getElementById("checkOutDate");
-arrivalDateInput.addEventListener("change", () => {
-  if (arrivalDateInput.value) {
-    const earliestDeparture = addDays(arrivalDateInput.value, 1);
-    departureDateInput.min = earliestDeparture;
-    if (!departureDateInput.value || departureDateInput.value < earliestDeparture) {
-      departureDateInput.value = earliestDeparture;
+function setupDateRange(arrivalId, departureId, durationId, onChange) {
+  resetDateRange(arrivalId, departureId, durationId);
+  const arrival = document.getElementById(arrivalId);
+  const departure = document.getElementById(departureId);
+  const updateRange = () => {
+    if (arrival.value) {
+      const earliestDeparture = addDays(arrival.value, 1);
+      departure.min = earliestDeparture;
+      if (!departure.value || departure.value < earliestDeparture) {
+        departure.value = earliestDeparture;
+      }
     }
-  }
-  updateDatePickerDisplay("checkInDate");
-  updateDatePickerDisplay("checkOutDate");
-  updateStayDuration();
-});
-departureDateInput.addEventListener("change", () => {
-  updateDatePickerDisplay("checkOutDate");
-  updateStayDuration();
-});
+    updateDatePickerDisplay(arrivalId);
+    updateDatePickerDisplay(departureId);
+    updateDateRangeDuration(arrivalId, departureId, durationId);
+    onChange();
+  };
+  arrival.addEventListener("change", updateRange);
+  departure.addEventListener("change", updateRange);
+}
+
 document.querySelectorAll("[data-calendar-trigger]").forEach(button => {
   button.addEventListener("click", () => openCalendar(button.dataset.calendarTrigger));
 });
@@ -681,9 +887,24 @@ document.addEventListener("click", event => {
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") closeCalendars();
 });
-resetStayDates();
+setupDateRange("checkInDate", "checkOutDate", "stayDuration", () => renderAvailability());
+setupDateRange("prebookCheckIn", "prebookCheckOut", "prebookStayDuration", () => renderPrebookAvailability());
+document.getElementById("historyDate").addEventListener("change", () => {
+  updateDatePickerDisplay("historyDate");
+  renderHistory();
+});
+document.getElementById("historyCustomerId").addEventListener("input", renderHistory);
+document.getElementById("clearHistoryFilters").addEventListener("click", () => {
+  document.getElementById("historyDate").value = "";
+  document.getElementById("historyCustomerId").value = "";
+  updateDatePickerDisplay("historyDate");
+  renderHistory();
+});
 renderDashboard();
 renderRooms();
 renderAvailability();
+renderPrebookAvailability();
+renderUpcomingBookings();
+renderHistory();
 renderMenu();
 setupHeroSlideshow();
