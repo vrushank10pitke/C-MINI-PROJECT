@@ -257,6 +257,19 @@ function findBookedReservationForCustomer(customerID) {
   );
 }
 
+function findBookedReservationForRoom(roomNumber) {
+  return reservations
+    .filter(reservation =>
+      reservation.status === "booked" && reservation.roomNumber === roomNumber
+    )
+    .sort((first, second) => first.checkInDate.localeCompare(second.checkInDate))[0] || null;
+}
+
+function getRoomInventoryState(room) {
+  if (room.status === 1) return "occupied";
+  return findBookedReservationForRoom(room.roomNumber) ? "prebooked" : "available";
+}
+
 function addHistoryEntry(entry) {
   bookingHistory.unshift({
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -322,16 +335,19 @@ function renderDashboard() {
   const summary = document.getElementById("categorySummary");
   summary.innerHTML = [1, 2, 3].map(category => {
     const categoryRooms = rooms.filter(room => room.category === category);
-    const available = categoryRooms.filter(room => room.status === 0).length;
-    const occupiedCount = categoryRooms.length - available;
+    const available = categoryRooms.filter(room => getRoomInventoryState(room) === "available").length;
+    const prebookedCount = categoryRooms.filter(room => findBookedReservationForRoom(room.roomNumber)).length;
+    const occupiedCount = categoryRooms.filter(room => getRoomInventoryState(room) === "occupied").length;
     const dots = categoryRooms.map(room => {
-      const state = room.status ? "occupied" : "available";
-      return `<span class="capacity-dot ${state}" title="Room ${room.roomNumber}: ${state}" aria-label="Room ${room.roomNumber}: ${state}"></span>`;
+      const state = getRoomInventoryState(room);
+      const hasBooking = Boolean(findBookedReservationForRoom(room.roomNumber));
+      const label = hasBooking && state === "occupied" ? "occupied; pre-booked" : state;
+      return `<span class="capacity-dot ${state}${hasBooking ? " has-booking" : ""}" title="Room ${room.roomNumber}: ${label}" aria-label="Room ${room.roomNumber}: ${label}"></span>`;
     }).join("");
     return `<article class="category-block">
       <div class="category-head"><strong>${categoryNames[category]}</strong><span>${formatRupees(categoryRates[category])}/night</span></div>
       <div class="capacity"><div class="capacity-row">${dots}</div></div>
-      <div class="category-numbers"><span><strong>${available}</strong> available</span><span><strong>${occupiedCount}</strong> occupied</span></div>
+      <div class="category-numbers"><span><strong>${available}</strong> available</span><span><strong>${prebookedCount}</strong> pre-booked</span><span><strong>${occupiedCount}</strong> occupied</span></div>
     </article>`;
   }).join("");
 
@@ -360,18 +376,29 @@ function renderRooms() {
   const grid = document.getElementById("roomGrid");
   const filtered = rooms.filter(room =>
     currentFilter === "all" ||
-    (currentFilter === "available" && room.status === 0) ||
-    (currentFilter === "occupied" && room.status === 1)
+    (currentFilter === "prebooked"
+      ? Boolean(findBookedReservationForRoom(room.roomNumber))
+      : getRoomInventoryState(room) === currentFilter)
   );
-  grid.innerHTML = filtered.map(room => `
-    <article class="room-card ${room.status ? "occupied" : "available"}">
-      <div class="room-number"><strong>${room.roomNumber}</strong><span class="room-status"></span></div>
-      <div class="room-category">${categoryNames[room.category]}</div>
-      <div class="room-detail">
-        ${room.status ? `<span>Guest <strong>#${room.customerID}</strong></span><b>${room.stayDays}d</b>` : `<span>Ready</span><b>Available</b>`}
-      </div>
-    </article>
-  `).join("");
+  grid.innerHTML = filtered.map(room => {
+    const state = getRoomInventoryState(room);
+    const reservation = findBookedReservationForRoom(room.roomNumber);
+    const statusLabel = reservation && state === "occupied"
+      ? "Occupied and pre-booked"
+      : state === "prebooked" ? "Pre-booked" : state === "occupied" ? "Occupied" : "Available";
+    const details = state === "occupied"
+      ? `<span>Guest <strong>#${room.customerID}</strong>${reservation ? `<small>Next booking: Customer #${reservation.customerID} · ${formatStayDate(reservation.checkInDate)} – ${formatStayDate(reservation.checkOutDate)}</small>` : ""}</span><b>${room.stayDays} night${room.stayDays === 1 ? "" : "s"}</b>`
+      : reservation
+        ? `<span>Customer <strong>#${reservation.customerID}</strong><small>${formatStayDate(reservation.checkInDate)} – ${formatStayDate(reservation.checkOutDate)}</small></span><b>Pre-booked</b>`
+        : `<span>Ready</span><b>Available</b>`;
+    return `
+      <article class="room-card ${state}${reservation ? " has-booking" : ""}">
+        <div class="room-number"><strong>${room.roomNumber}</strong><span class="room-status" role="img" aria-label="${statusLabel}" title="${statusLabel}"></span></div>
+        <div class="room-category">${categoryNames[room.category]}</div>
+        <div class="room-detail">${details}</div>
+      </article>
+    `;
+  }).join("");
 }
 
 function renderAvailability() {

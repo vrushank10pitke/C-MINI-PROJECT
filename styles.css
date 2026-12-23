@@ -217,6 +217,9 @@ h1, h2, h3, .hero-caption strong {
 .capacity-row { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100px; }
 .capacity-dot { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: #d3a779; }
 .capacity-dot.available { background: #48a99d; }
+.capacity-dot.prebooked { background: #e6a23c; }
+.capacity-dot.occupied { background: #d85d5d; }
+.capacity-dot.occupied.has-booking { box-shadow: 0 0 0 2px #e6a23c; }
 .category-numbers { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; color: var(--muted); font-size: 12px; }
 .category-numbers strong { color: var(--ink); font-size: 14px; }
 .recent-list { display: grid; margin-top: 14px; }
@@ -240,14 +243,18 @@ h1, h2, h3, .hero-caption strong {
 .room-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; padding: 10px 22px 22px; }
 .room-card { position: relative; min-height: 128px; padding: 15px; border: 1px solid var(--line); border-radius: 15px; }
 .room-card.available { background: #fbfdfb; }
+.room-card.prebooked { border-color: #ead28b; background: #fff9e6; }
 .room-card.occupied { border-color: #a8d7d0; background: #d7efeb; }
+.room-card.occupied.has-booking { border-color: #ead28b; background: #fff9e6; }
 .room-number { display: flex; align-items: center; justify-content: space-between; }
 .room-number strong { font-family: "Manrope", sans-serif; font-size: 18px; }
 .room-status { width: 8px; height: 8px; border-radius: 50%; background: #79a889; }
-.room-card.occupied .room-status { background: var(--turquoise-dark); }
+.room-card.prebooked .room-status { background: #e6a23c; }
+.room-card.occupied .room-status { background: #d85d5d; }
 .room-category { margin: 8px 0 18px; color: var(--muted); font-size: 12px; }
-.room-detail { display: flex; justify-content: space-between; color: var(--ink); font-size: 12px; }
+.room-detail { display: flex; justify-content: space-between; gap: 8px; color: var(--ink); font-size: 12px; }
 .room-detail span { color: var(--muted); }
+.room-detail small { display: block; margin-top: 3px; color: var(--muted); }
 
 .form-layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(260px, .5fr); gap: 14px; }
 .form-panel { min-height: 520px; padding: 24px; }
