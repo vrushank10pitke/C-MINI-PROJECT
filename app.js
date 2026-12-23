@@ -63,7 +63,20 @@ let cart = [];
 let restaurantOrders = saved?.restaurantOrders || 0;
 let revenue = saved?.revenue || 0;
 let reservations = saved?.reservations || [];
-let bookingHistory = saved?.history || [];
+let bookingHistory = Array.isArray(saved?.history)
+  ? saved.history
+  : rooms.filter(room => room.status === 1 && room.checkInDate && room.checkOutDate).map(room => ({
+    id: `existing-stay-${room.roomNumber}-${room.customerID}`,
+    eventType: "Checked in",
+    eventDate: room.checkInDate,
+    customerID: room.customerID,
+    roomNumber: room.roomNumber,
+    category: room.category,
+    checkInDate: room.checkInDate,
+    checkOutDate: room.checkOutDate,
+    stayDays: room.stayDays,
+    cost: calculateRoomBill(room.category, room.stayDays).net
+  }));
 let currentFilter = "all";
 let activeHeroSlide = 0;
 let heroTimer;
