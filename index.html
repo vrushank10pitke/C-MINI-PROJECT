@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=scenic-4">
+  <link rel="stylesheet" href="styles.css?v=calendar-picker-1">
 </head>
 <body>
   <aside class="sidebar">
@@ -163,8 +163,26 @@
                 <label class="category-option"><input type="radio" name="category" value="3"><span><strong>Premium</strong><small>₹2,000 / night</small></span></label>
               </div>
             </fieldset>
-            <label>Arrival date<input id="checkInDate" type="date" required></label>
-            <label>Departure date<input id="checkOutDate" type="date" required></label>
+            <label>Arrival date
+              <div class="date-picker">
+                <input id="checkInDateDisplay" class="date-picker-display" type="text" placeholder="Choose arrival date" readonly>
+                <input id="checkInDate" type="hidden">
+                <button class="date-picker-trigger" type="button" data-calendar-trigger="checkInDate" aria-label="Open arrival date calendar" aria-controls="checkInCalendar" aria-expanded="false">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="15" rx="2"></rect><path d="M8 3v6m8-6v6M4 10h16"></path></svg>
+                </button>
+                <div class="calendar-popover" id="checkInCalendar" role="dialog" aria-label="Choose arrival date" hidden></div>
+              </div>
+            </label>
+            <label>Departure date
+              <div class="date-picker">
+                <input id="checkOutDateDisplay" class="date-picker-display" type="text" placeholder="Choose departure date" readonly>
+                <input id="checkOutDate" type="hidden">
+                <button class="date-picker-trigger" type="button" data-calendar-trigger="checkOutDate" aria-label="Open departure date calendar" aria-controls="checkOutCalendar" aria-expanded="false">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="15" rx="2"></rect><path d="M8 3v6m8-6v6M4 10h16"></path></svg>
+                </button>
+                <div class="calendar-popover" id="checkOutCalendar" role="dialog" aria-label="Choose departure date" hidden></div>
+              </div>
+            </label>
             <p class="stay-duration" id="stayDuration" aria-live="polite">1 night</p>
             <button class="primary-button submit-button" type="submit">Confirm check-in</button>
           </form>
@@ -222,6 +240,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=menu-images-1"></script>
+  <script src="app.js?v=calendar-picker-1"></script>
 </body>
 </html>

@@ -67,6 +67,7 @@ let activeHeroSlide = 0;
 let heroTimer;
 let heroTransitionTimer;
 let slideshowPaused = false;
+let calendarMonths = {};
 
 function save() {
   localStorage.setItem("stayoraState", JSON.stringify({ rooms, restaurantOrders, revenue }));
@@ -104,6 +105,84 @@ function formatStayDate(dateValue) {
   });
 }
 
+function formatPickerDate(dateValue) {
+  const [year, month, day] = dateValue.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric"
+  });
+}
+
+function updateDatePickerDisplay(inputId) {
+  const input = document.getElementById(inputId);
+  document.getElementById(`${inputId}Display`).value = input.value
+    ? formatPickerDate(input.value)
+    : "";
+}
+
+function renderCalendar(inputId) {
+  const input = document.getElementById(inputId);
+  const picker = input.closest(".date-picker");
+  const calendar = picker.querySelector(".calendar-popover");
+  const month = calendarMonths[inputId];
+  const year = month.getFullYear();
+  const monthIndex = month.getMonth();
+  const firstWeekday = new Date(year, monthIndex, 1).getDay();
+  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+  const minimum = input.min;
+  const previousMonthLastDate = dateInputValue(new Date(year, monthIndex, 0));
+  const blanks = Array.from({ length: firstWeekday }, () => `<span class="calendar-day-spacer" aria-hidden="true"></span>`).join("");
+  const days = Array.from({ length: daysInMonth }, (_, index) => {
+    const day = index + 1;
+    const value = dateInputValue(new Date(year, monthIndex, day));
+    const selected = value === input.value;
+    const today = value === dateInputValue();
+    const label = new Date(year, monthIndex, day).toLocaleDateString("en-IN", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric"
+    });
+    const classes = ["calendar-day", selected ? "selected" : "", today ? "today" : ""].filter(Boolean).join(" ");
+    return `<button type="button" class="${classes}" data-calendar-date="${value}" aria-label="${label}" ${selected ? 'aria-pressed="true"' : ""} ${value < minimum ? "disabled" : ""}>${day}</button>`;
+  }).join("");
+  const previousDisabled = previousMonthLastDate < minimum ? "disabled" : "";
+  const monthLabel = month.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+
+  calendar.innerHTML = `
+    <div class="calendar-heading">
+      <button type="button" data-calendar-month="-1" aria-label="Previous month" ${previousDisabled}>‹</button>
+      <strong>${monthLabel}</strong>
+      <button type="button" data-calendar-month="1" aria-label="Next month">›</button>
+    </div>
+    <div class="calendar-weekdays" aria-hidden="true">
+      <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
+    </div>
+    <div class="calendar-days">${blanks}${days}</div>`;
+}
+
+function closeCalendars() {
+  document.querySelectorAll(".calendar-popover").forEach(calendar => {
+    calendar.hidden = true;
+  });
+  document.querySelectorAll(".date-picker-trigger").forEach(button => {
+    button.setAttribute("aria-expanded", "false");
+  });
+}
+
+function openCalendar(inputId) {
+  closeCalendars();
+  const input = document.getElementById(inputId);
+  const dateValue = input.value || input.min || dateInputValue();
+  const [year, month] = dateValue.split("-").map(Number);
+  calendarMonths[inputId] = new Date(year, month - 1, 1);
+  renderCalendar(inputId);
+  const picker = input.closest(".date-picker");
+  picker.querySelector(".calendar-popover").hidden = false;
+  picker.querySelector(".date-picker-trigger").setAttribute("aria-expanded", "true");
+}
+
 function resetStayDates() {
   const arrival = document.getElementById("checkInDate");
   const departure = document.getElementById("checkOutDate");
@@ -112,6 +191,8 @@ function resetStayDates() {
   arrival.value = today;
   departure.min = addDays(today, 1);
   departure.value = departure.min;
+  updateDatePickerDisplay("checkInDate");
+  updateDatePickerDisplay("checkOutDate");
   document.getElementById("stayDuration").textContent = "1 night";
 }
 
@@ -554,9 +635,52 @@ arrivalDateInput.addEventListener("change", () => {
       departureDateInput.value = earliestDeparture;
     }
   }
+  updateDatePickerDisplay("checkInDate");
+  updateDatePickerDisplay("checkOutDate");
   updateStayDuration();
 });
-departureDateInput.addEventListener("change", updateStayDuration);
+departureDateInput.addEventListener("change", () => {
+  updateDatePickerDisplay("checkOutDate");
+  updateStayDuration();
+});
+document.querySelectorAll("[data-calendar-trigger]").forEach(button => {
+  button.addEventListener("click", () => openCalendar(button.dataset.calendarTrigger));
+});
+document.querySelectorAll(".date-picker-display").forEach(input => {
+  input.addEventListener("click", () => openCalendar(input.id.replace("Display", "")));
+  input.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openCalendar(input.id.replace("Display", ""));
+    }
+  });
+});
+document.querySelectorAll(".calendar-popover").forEach(calendar => {
+  calendar.addEventListener("click", event => {
+    const picker = calendar.closest(".date-picker");
+    const input = picker.querySelector('input[type="hidden"]');
+    const monthButton = event.target.closest("[data-calendar-month]");
+    if (monthButton) {
+      const monthChange = Number(monthButton.dataset.calendarMonth);
+      const month = calendarMonths[input.id];
+      calendarMonths[input.id] = new Date(month.getFullYear(), month.getMonth() + monthChange, 1);
+      renderCalendar(input.id);
+      return;
+    }
+    const dayButton = event.target.closest("[data-calendar-date]");
+    if (!dayButton || dayButton.disabled) return;
+    input.value = dayButton.dataset.calendarDate;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    closeCalendars();
+    picker.querySelector(".date-picker-trigger").focus();
+  });
+});
+document.addEventListener("click", event => {
+  if (!event.target.closest(".date-picker")) closeCalendars();
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") closeCalendars();
+});
 resetStayDates();
 renderDashboard();
 renderRooms();
